@@ -1,8 +1,11 @@
+import RenamerCore
 import SwiftUI
 
 /// The whole window is the drop target; actions live in the toolbar.
 struct MainView: View {
     @Environment(SandboxSpike.self) private var spike
+    @State private var list = MediaList()
+    @State private var selection = Set<MediaItem.ID>()
     @State private var choosingFiles = false
     @State private var dropTargeted = false
 
@@ -18,7 +21,7 @@ struct MainView: View {
                 }
             }
             .dropDestination(for: URL.self) { urls, _ in
-                spike.add(urls)
+                add(urls)
                 return true
             } isTargeted: {
                 dropTargeted = $0
@@ -27,7 +30,7 @@ struct MainView: View {
                 isPresented: $choosingFiles, allowedContentTypes: [.folder, .item],
                 allowsMultipleSelection: true
             ) {
-                if case .success(let urls) = $0 { spike.add(urls) }
+                if case .success(let urls) = $0 { add(urls) }
             }
             .toolbar { toolbar }
     }
@@ -41,7 +44,7 @@ struct MainView: View {
             } actions: {
                 SettingsLink { Text("Open Settings…") }
             }
-        } else if spike.dropped.isEmpty {
+        } else if list.isEmpty && list.scanning == 0 {
             ContentUnavailableView {
                 Label("Drop Files or a Folder", systemImage: "film.stack")
             } description: {
@@ -50,25 +53,75 @@ struct MainView: View {
                 Button("Add Files…") { choosingFiles = true }
             }
         } else {
-            List(spike.dropped, id: \.self) { url in
-                Label(url.lastPathComponent, systemImage: "film")
-                    .help(url.path)
+            table
+                .overlay {
+                    if list.scanning > 0 && list.rows.isEmpty {
+                        ProgressView("Listing Files…")
+                    } else if list.rows.isEmpty {
+                        ContentUnavailableView(
+                            "No Changes Needed", systemImage: "checkmark.circle",
+                            description: Text("Every file is already named for Jellyfin."))
+                    }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) { statusBar }
+        }
+    }
+
+    private var table: some View {
+        Table(list.rows, selection: $selection) {
+            TableColumn("Current Name") { item in
+                Text(item.video.lastPathComponent).help(item.video.path)
             }
+            TableColumn("Detected") { item in
+                Text(item.detected)
+            }
+            TableColumn("Subtitles") { item in
+                Text(item.subtitles.count, format: .number)
+                    .help(item.subtitles.map(\.lastPathComponent).joined(separator: "\n"))
+            }
+            .width(min: 60, ideal: 70, max: 90)
+            TableColumn("New Name") { _ in
+                Text("Not matched yet").foregroundStyle(.secondary)
+            }
+        }
+        .onDeleteCommand {
+            list.remove(selection)
+            selection.removeAll()
+        }
+    }
+
+    private var statusBar: some View {
+        HStack {
+            Text("\(list.rows.count) to rename, \(list.unchanged.count) No change (hidden)")
+            if !selection.isEmpty {
+                Text("· \(selection.count) selected")
+            }
+            Spacer()
+            if list.scanning > 0 {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.bar)
+    }
+
+    private func add(_ urls: [URL]) {
+        list.add(urls, movies: spike.folders[.movies], shows: spike.folders[.shows]) {
+            spike.note($0)
         }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItemGroup {
             Button("Add Files…", systemImage: "plus") { choosingFiles = true }
-            Button("Clear", systemImage: "xmark.circle") { spike.clear() }
-                .disabled(spike.dropped.isEmpty)
-            Button("Move Back", systemImage: "arrow.uturn.backward") { spike.undo() }
-                .disabled(!spike.canUndo)
-        }
-        ToolbarItem(placement: .primaryAction) {
-            Button("Move into Library") { spike.moveIntoLibrary() }
-                .disabled(spike.dropped.isEmpty || spike.folders[.shows] == nil)
-                .keyboardShortcut(.defaultAction)
+            Button("Clear", systemImage: "xmark.circle") {
+                list.clear()
+                selection.removeAll()
+            }
+            .disabled(list.isEmpty)
         }
     }
 }
