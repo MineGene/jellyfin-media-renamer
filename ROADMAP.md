@@ -8,7 +8,7 @@ One item per PR. Done when its "done when" is true and CI is green.
 - [x] Filename parser: title, year, SxxEyy, multi-episode, part, quality, tmdbid tag. Done when: 50+ fixture names pass.
 - [x] Jellyfin path builder: movie, episode, special, multi-episode, part, version, subtitle paths, character stripping. Done when: unit tests cover every row in CLAUDE.md Naming.
 - [x] Settings: TMDB token (Keychain) next to the library folders. Done when: the token survives relaunch.
-- [ ] TMDB client: search movie/tv, season details, en-AU, 429 backoff, ~20 concurrent. Done when: decoding tests pass on recorded fixtures.
+- [x] TMDB client: search movie/tv, season details, en-AU, 429 backoff, ~20 concurrent. Done when: decoding tests pass on recorded fixtures.
 - [ ] Main window: load via picker and drag, allowlist filter, table current vs new, No change hidden, clear. Done when: a 3,000-file folder lists in about a second.
 - [ ] Matching: one search per show, progressive fill, ranked alternatives. Done when: a real sample folder matches.
 - [ ] Fix matches: inspector with alternatives and manual search. Done when: the project owner can re-point a wrong match.

@@ -4,6 +4,7 @@ Newest first.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-06 | TMDB client is one actor: at most 20 requests at once, 429 waits for Retry-After (else 1, 2, 4, 8 s) and retries 4 times; results keep TMDB order | Stays under TMDB's ~40 req/s; ranking belongs to Matching |
 | 2026-12-06 | TMDB token saved as a generic password in the login Keychain; Settings only checks it exists, never shows it | Token stays out of files and defaults; reading it later prompts once per update (ad-hoc signed) |
 | 2026-12-06 | Path builder reuses an existing library folder with the same title and year (untagged or same tmdbid) | Never two folders for one title |
 | 2026-12-06 | Subtitle names keep language then flags (default, forced, sdh, cc, foreign), lowercased | Jellyfin reads them in that form |
