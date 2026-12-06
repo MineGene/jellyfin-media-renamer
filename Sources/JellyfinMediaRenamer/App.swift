@@ -1,83 +1,87 @@
-import RenamerCore
 import SwiftUI
 
 @main
 struct JellyfinMediaRenamerApp: App {
+    @State private var spike = SandboxSpike()
+
     var body: some Scene {
         Window("Jellyfin Media Renamer", id: "main") {
-            ContentView()
+            MainView()
+                .environment(spike)
         }
+        .defaultSize(width: 900, height: 600)
+
+        Window("Activity Log", id: "log") {
+            LogView()
+                .environment(spike)
+        }
+        .defaultSize(width: 640, height: 400)
+        .keyboardShortcut("l", modifiers: [.command, .option])
+
         Settings {
-            Text("Settings")
-                .padding()
+            SettingsView()
+                .environment(spike)
         }
     }
 }
 
-struct ContentView: View {
-    @State private var spike = SandboxSpike()
-    @State private var choosingLibrary = false
-    @State private var choosingFiles = false
+/// Settings > Library: where movies and shows are filed.
+struct SettingsView: View {
+    @Environment(SandboxSpike.self) private var spike
+    @State private var choosing = LibraryFolder.movies
+    @State private var showingPicker = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LabeledContent("Library folder") {
-                HStack {
-                    Text(spike.library?.path ?? "None")
-                        .foregroundStyle(.secondary)
-                    Button("Choose…") { choosingLibrary = true }
+        Form {
+            Section {
+                ForEach(LibraryFolder.allCases) { folder in
+                    LabeledContent(folder.rawValue) {
+                        HStack {
+                            if let url = spike.folders[folder] {
+                                Label(url.lastPathComponent, systemImage: "folder")
+                                    .help(url.path)
+                            } else {
+                                Text("Not set")
+                                    .foregroundStyle(.secondary)
+                            }
+                            Button("Choose…") {
+                                choosing = folder
+                                showingPicker = true
+                            }
+                        }
+                    }
                 }
-            }
-            .fileImporter(isPresented: $choosingLibrary, allowedContentTypes: [.folder]) {
-                if case .success(let url) = $0 { spike.setLibrary(url) }
-            }
-
-            GroupBox {
-                if spike.dropped.isEmpty {
-                    ContentUnavailableView(
-                        "Drop files or a folder",
-                        systemImage: "film.stack",
-                        description: Text("Videos and their subtitles move into the library.")
-                    )
-                } else {
-                    List(spike.dropped, id: \.self) { Text($0.path) }
-                }
-            }
-            .frame(maxHeight: .infinity)
-            .dropDestination(for: URL.self) { urls, _ in
-                spike.add(urls)
-                return true
-            }
-
-            HStack {
-                Button("Add Files…") { choosingFiles = true }
-                Button("Clear") { spike.clear() }
-                    .disabled(spike.dropped.isEmpty)
-                Spacer()
-                Button("Move Back") { spike.undo() }
-                    .disabled(!spike.canUndo)
-                Button("Move into Library") { spike.moveIntoLibrary() }
-                    .disabled(spike.dropped.isEmpty || spike.library == nil)
-                    .keyboardShortcut(.defaultAction)
-            }
-            .fileImporter(
-                isPresented: $choosingFiles, allowedContentTypes: [.folder, .item],
-                allowsMultipleSelection: true
-            ) {
-                if case .success(let urls) = $0 { spike.add(urls) }
-            }
-
-            GroupBox("Log") {
-                ScrollView {
-                    Text(spike.log.joined(separator: "\n"))
-                        .font(.caption.monospaced())
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(height: 140)
+            } header: {
+                Text("Library Folders")
+            } footer: {
+                Text("Renamed files move into these folders.")
+                    .foregroundStyle(.secondary)
             }
         }
-        .padding()
-        .frame(minWidth: 720, minHeight: 520)
+        .formStyle(.grouped)
+        .frame(width: 480)
+        .fixedSize(horizontal: false, vertical: true)
+        .fileImporter(isPresented: $showingPicker, allowedContentTypes: [.folder]) {
+            if case .success(let url) = $0 { spike.set(choosing, to: url) }
+        }
+    }
+}
+
+/// Window > Activity Log: what the app did this session.
+struct LogView: View {
+    @Environment(SandboxSpike.self) private var spike
+
+    var body: some View {
+        if spike.log.isEmpty {
+            ContentUnavailableView("No Activity", systemImage: "list.bullet.rectangle")
+        } else {
+            ScrollView {
+                Text(spike.log.joined(separator: "\n"))
+                    .font(.body.monospaced())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+            }
+        }
     }
 }

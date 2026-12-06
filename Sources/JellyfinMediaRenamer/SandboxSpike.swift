@@ -2,47 +2,55 @@ import Foundation
 import Observation
 import RenamerCore
 
+/// A library folder the project owner picks in Settings.
+enum LibraryFolder: String, CaseIterable, Identifiable {
+    case movies = "Movies"
+    case shows = "Shows"
+
+    var id: Self { self }
+    var bookmarkKey: String { "\(rawValue.lowercased())Bookmark" }
+}
+
 /// Temporary spike: proves a sandboxed, ad-hoc signed build can move dropped videos and their
 /// subtitles into a bookmarked library folder and back. Replaced by the main window later.
 @MainActor
 @Observable
 final class SandboxSpike {
-    private(set) var library: URL?
+    private(set) var folders: [LibraryFolder: URL] = [:]
     private(set) var dropped: [URL] = []
     private(set) var log: [String] = []
     private var mover = FileMover()
-    private static let bookmarkKey = "libraryBookmark"
 
     var canUndo: Bool { !mover.applied.isEmpty }
 
     init() {
-        restoreLibrary()
+        LibraryFolder.allCases.forEach(restore)
     }
 
-    func setLibrary(_ url: URL) {
+    func set(_ folder: LibraryFolder, to url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         do {
             let data = try url.bookmarkData(
                 options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
-            UserDefaults.standard.set(data, forKey: Self.bookmarkKey)
-            library = url
-            note("Library set to \(url.path) (scope \(scoped), bookmark saved)")
+            UserDefaults.standard.set(data, forKey: folder.bookmarkKey)
+            folders[folder] = url
+            note("\(folder.rawValue) folder set to \(url.path) (scope \(scoped), bookmark saved)")
         } catch {
             note("FAILED to save bookmark: \(error.localizedDescription)")
         }
     }
 
-    private func restoreLibrary() {
-        guard let data = UserDefaults.standard.data(forKey: Self.bookmarkKey) else { return }
+    private func restore(_ folder: LibraryFolder) {
+        guard let data = UserDefaults.standard.data(forKey: folder.bookmarkKey) else { return }
         do {
             var stale = false
             let url = try URL(
                 resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil,
                 bookmarkDataIsStale: &stale)
             let scoped = url.startAccessingSecurityScopedResource()
-            library = url
-            note("Library restored from bookmark: \(url.path) (scope \(scoped), stale \(stale))")
-            if stale { setLibrary(url) }
+            folders[folder] = url
+            note("\(folder.rawValue) restored: \(url.path) (scope \(scoped), stale \(stale))")
+            if stale { set(folder, to: url) }
         } catch {
             note("FAILED to restore bookmark: \(error.localizedDescription)")
         }
@@ -60,9 +68,10 @@ final class SandboxSpike {
         dropped.removeAll()
     }
 
+    /// The spike files everything as a test show in the Shows folder.
     func moveIntoLibrary() {
-        guard let library else { return note("Choose a library folder first.") }
-        let season = library.appending(
+        guard let shows = folders[.shows] else { return note("Choose a Shows folder first.") }
+        let season = shows.appending(
             path: "Sandbox Test (2026)/Season 01", directoryHint: .isDirectory)
         for video in dropped.flatMap(videos(in:)) {
             moveSidecars(of: video, into: season)
