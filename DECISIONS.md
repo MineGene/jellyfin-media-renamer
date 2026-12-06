@@ -4,6 +4,8 @@ Newest first.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-06 | Path builder reuses an existing library folder with the same title and year (untagged or same tmdbid) | Never two folders for one title |
+| 2026-12-06 | Subtitle names keep language then flags (default, forced, sdh, cc, foreign), lowercased | Jellyfin reads them in that form |
 | 2026-12-06 | Library folders live in Settings; main window is one drop target; log only in Window > Activity Log | Project owner's feedback, macOS HIG |
 | 2026-12-06 | SwiftPM package + bundle script instead of an Xcode project | Plain text files Claude can edit and review; no pbxproj churn |
 | 2026-12-06 | Squash merge only, commit message = PR title | Claude attribution stays on PRs, main stays clean |
