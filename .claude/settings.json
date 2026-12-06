@@ -1,0 +1,5 @@
+{
+  "permissions": {
+    "allow": ["Bash(gh api repos/MineGene/jellyfin-media-renamer/pulls:*)"]
+  }
+}
