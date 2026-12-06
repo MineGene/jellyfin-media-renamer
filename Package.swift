@@ -12,7 +12,8 @@ let package = Package(
         ),
         .testTarget(
             name: "RenamerCoreTests",
-            dependencies: ["RenamerCore"]
+            dependencies: ["RenamerCore"],
+            resources: [.copy("Fixtures")]
         ),
     ]
 )
