@@ -4,6 +4,9 @@ Newest first.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-06 | No change = file already at its Jellyfin path inside the library, `[tmdbid-N]` on its folder, tidy subtitle names; episode titles checked later by Matching | Decidable instantly from names, no TMDB call |
+| 2026-12-06 | Videos in Jellyfin extras folders (Extras, Trailers, Sample…) and `-trailer`/`-sample` files are not listed | Extras are out of scope; they must not be renamed as movies |
+| 2026-12-06 | Spike's test move buttons removed from the window; Apply and undo brings real ones | The list is now the real UI |
 | 2026-12-06 | TMDB client is one actor: at most 20 requests at once, 429 waits for Retry-After (else 1, 2, 4, 8 s) and retries 4 times; results keep TMDB order | Stays under TMDB's ~40 req/s; ranking belongs to Matching |
 | 2026-12-06 | TMDB token saved as a generic password in the login Keychain; Settings only checks it exists, never shows it | Token stays out of files and defaults; reading it later prompts once per update (ad-hoc signed) |
 | 2026-12-06 | Path builder reuses an existing library folder with the same title and year (untagged or same tmdbid) | Never two folders for one title |

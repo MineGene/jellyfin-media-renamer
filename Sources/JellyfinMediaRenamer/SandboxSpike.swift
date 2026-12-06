@@ -141,7 +141,7 @@ final class SandboxSpike {
         }
     }
 
-    private func note(_ line: String) {
+    func note(_ line: String) {
         log.append(line)
     }
 }
