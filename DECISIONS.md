@@ -4,6 +4,7 @@ Newest first.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-06 | TMDB token saved as a generic password in the login Keychain; Settings only checks it exists, never shows it | Token stays out of files and defaults; reading it later prompts once per update (ad-hoc signed) |
 | 2026-12-06 | Path builder reuses an existing library folder with the same title and year (untagged or same tmdbid) | Never two folders for one title |
 | 2026-12-06 | Subtitle names keep language then flags (default, forced, sdh, cc, foreign), lowercased | Jellyfin reads them in that form |
 | 2026-12-06 | Library folders live in Settings; main window is one drop target; log only in Window > Activity Log | Project owner's feedback, macOS HIG |
