@@ -17,7 +17,7 @@ public enum FileMoveError: Error, Equatable {
 
 /// Moves files, creating missing folders, never overwriting, and can put everything back.
 public struct FileMover {
-    public typealias MoveItem = (URL, URL) throws -> Void
+    public typealias MoveItem = @Sendable (URL, URL) throws -> Void
 
     public private(set) var applied: [FileMove] = []
     public private(set) var createdFolders: [URL] = []
