@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en-AU</string>
+    <key>CFBundleDisplayName</key>
+    <string>Jellyfin Media Renamer</string>
+    <key>CFBundleExecutable</key>
+    <string>JellyfinMediaRenamer</string>
+    <key>CFBundleIdentifier</key>
+    <string>io.github.minegene.JellyfinMediaRenamer</string>
+    <key>CFBundleName</key>
+    <string>Jellyfin Media Renamer</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>__VERSION__</string>
+    <key>CFBundleVersion</key>
+    <string>__BUILD__</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.utilities</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>27.0</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>Personal use. This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+</dict>
+</plist>

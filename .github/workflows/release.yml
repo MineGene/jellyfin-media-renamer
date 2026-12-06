@@ -1,0 +1,31 @@
+name: release
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Bundle
+        run: scripts/bundle.sh "1.0.${{ github.run_number }}" "${{ github.run_number }}"
+      - name: Zip
+        run: ditto -c -k --keepParent "build/Jellyfin Media Renamer.app" "JellyfinMediaRenamer-1.0.${{ github.run_number }}.zip"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" JellyfinMediaRenamer-*.zip \
+            --target "$SHA" --title "v1.0.${{ github.run_number }}" --generate-notes

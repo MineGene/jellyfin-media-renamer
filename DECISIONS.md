@@ -1,0 +1,18 @@
+# Decisions
+
+Newest first.
+
+| Date | Decision | Reason |
+| --- | --- | --- |
+| 2026-12-06 | SwiftPM package + bundle script instead of an Xcode project | Plain text files Claude can edit and review; no pbxproj churn |
+| 2026-12-06 | Squash merge only, commit message = PR title | Claude attribution stays on PRs, main stays clean |
+| 2026-12-06 | No database; memory only per session | Privacy and size; disk cache only if re-scans prove slow |
+| 2026-12-06 | Workflow: drop downloads folder or whole library; correct files show No change | One flow for intake and cleanup |
+| 2026-12-06 | Undo every apply until quit | Owner's request |
+| 2026-12-06 | Never overwrite; duplicates resolved as keep one / keep both as versions / skip | Owner's request |
+| 2026-12-06 | Episode title in filename; `[tmdbid-N]` on show folders | Matches Jellyfin docs |
+| 2026-12-06 | TMDB language en-AU | Matches the owner's Jellyfin language |
+| 2026-12-06 | Separate Movies and Shows library folders chosen in Settings | Owner's request |
+| 2026-12-06 | App Sandbox on, ad-hoc signed, launched after xattr | No developer key |
+| 2026-12-06 | Subtitles move and rename with their video | Owner's request |
+| 2026-12-06 | Backlog in ROADMAP.md, no GitHub issues | Only Claude uses GitHub |
