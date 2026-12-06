@@ -21,8 +21,9 @@ public struct TokenStore: Sendable {
     /// Trims whitespace and a pasted `Bearer ` prefix. Returns nil when nothing is left.
     public static func normalized(_ input: String) -> String? {
         var token = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        if token.lowercased().hasPrefix("bearer ") {
-            token = String(token.dropFirst(7)).trimmingCharacters(in: .whitespaces)
+        let rest = token.dropFirst(6)
+        if token.lowercased().hasPrefix("bearer"), rest.first?.isWhitespace ?? true {
+            token = rest.trimmingCharacters(in: .whitespaces)
         }
         return token.isEmpty ? nil : token
     }
