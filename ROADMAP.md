@@ -3,7 +3,7 @@
 One item per PR. Done when its "done when" is true and CI is green.
 
 - [x] Repo foundation: guides, SwiftPM skeleton, CI, release. Done when: a release with a launchable .app exists.
-- [ ] Sandbox spike: pick a library folder (bookmark), drop a file, move it into the library and back. Done when: works on the project owner's Mac from a release build.
+- [x] Sandbox spike: pick a library folder (bookmark), drop a file, move it into the library and back. Done when: works on the project owner's Mac from a release build.
 - [ ] Filename parser: title, year, SxxEyy, multi-episode, part, quality, tmdbid tag. Done when: 50+ fixture names pass.
 - [ ] Jellyfin path builder: movie, episode, special, multi-episode, part, version, subtitle paths, character stripping. Done when: unit tests cover every row in CLAUDE.md Naming.
 - [ ] Settings: TMDB token (Keychain), Movies and Shows folders (bookmarks). Done when: values survive relaunch.

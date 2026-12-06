@@ -6,6 +6,41 @@
     <string>en-AU</string>
     <key>CFBundleDisplayName</key>
     <string>Jellyfin Media Renamer</string>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Video</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>None</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>public.movie</string>
+            </array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Subtitle</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>None</string>
+            <key>NSIsRelatedItemType</key>
+            <true/>
+            <key>CFBundleTypeExtensions</key>
+            <array>
+                <string>ass</string>
+                <string>smi</string>
+                <string>srt</string>
+                <string>ssa</string>
+                <string>sub</string>
+                <string>sup</string>
+                <string>vtt</string>
+            </array>
+        </dict>
+    </array>
     <key>CFBundleExecutable</key>
     <string>JellyfinMediaRenamer</string>
     <key>CFBundleIdentifier</key>
