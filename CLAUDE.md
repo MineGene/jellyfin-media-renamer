@@ -1,19 +1,19 @@
 # Jellyfin Media Renamer
 
-One job: rename and file TV and movie videos (plus subtitle sidecars) into the owner's Jellyfin library using TMDB data. Personal use only. Nothing else.
+One job: rename and file TV and movie videos (plus subtitle sidecars) into the project owner's Jellyfin library using TMDB data. Personal use only. Nothing else.
 
 ## Scope
 In: load files/folders (picker, drag), filter to allowlist, parse names, match via TMDB, table of current vs new path, fix matches (ranked alternatives + manual search), duplicate/collision handling, apply selected, undo until quit, clear list, Settings (TMDB token, Movies folder, Shows folder).
-Out (needs the owner's explicit yes, log in DECISIONS.md): any host but api.themoviedb.org, artwork/NFO, extras, splitting files, folder watching, disk caches or databases, third-party packages, extra windows, iOS.
+Out (needs the project owner's explicit yes, log in DECISIONS.md): any host but api.themoviedb.org, artwork/NFO, extras, splitting files, folder watching, disk caches or databases, third-party packages, extra windows, iOS.
 
 ## Rules
 - Apple frameworks only. Native SwiftUI controls, follow macOS HIG. macOS 27, Apple Silicon.
 - App Sandbox on. Token in Keychain only. Never commit secrets; tests use JSON fixtures, never the network.
-- Never overwrite a file. Conflicts are flagged and resolved by the owner.
+- Never overwrite a file. Conflicts are flagged and resolved by the project owner.
 - One ROADMAP.md item per PR, under ~300 changed lines. Tick the item in the same PR.
 - Decisions go in DECISIONS.md (date, decision, reason). Keep this file under 60 lines.
 - PRs merge by squash via auto-merge once CI is green. Never push to main.
-- Nothing from outside the repo goes in files, commits or PRs: no personal names, no Co-Authored-By or Claude-Session trailers, no claude.ai links. Commit messages are one plain line.
+- Nothing from outside the repo goes in files, commits or PRs: no personal names (refer to "the project owner"), no Co-Authored-By or Claude-Session trailers, no claude.ai links. Commit messages are one plain line.
 
 ## Naming (Jellyfin)
 - Movie: `Movies/Title (Year) [tmdbid-N]/Title (Year) [tmdbid-N].ext`
@@ -33,5 +33,5 @@ Out (needs the owner's explicit yes, log in DECISIONS.md): any host but api.them
 - `swift test`
 - `scripts/bundle.sh` makes `build/Jellyfin Media Renamer.app` (ad-hoc signed)
 
-## Stop and ask the owner
+## Stop and ask the project owner
 Scope changes, new dependencies, network hosts, anything that deletes user files.
