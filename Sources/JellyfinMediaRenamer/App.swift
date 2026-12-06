@@ -1,3 +1,5 @@
+import RenamerCore
+import Security
 import SwiftUI
 
 @main
@@ -25,7 +27,7 @@ struct JellyfinMediaRenamerApp: App {
     }
 }
 
-/// Settings > Library: where movies and shows are filed.
+/// Settings: the library folders and the TMDB token.
 struct SettingsView: View {
     @Environment(SandboxSpike.self) private var spike
     @State private var choosing = LibraryFolder.movies
@@ -57,12 +59,83 @@ struct SettingsView: View {
                 Text("Renamed files move into these folders.")
                     .foregroundStyle(.secondary)
             }
+            TokenSection()
         }
         .formStyle(.grouped)
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
         .fileImporter(isPresented: $showingPicker, allowedContentTypes: [.folder]) {
             if case .success(let url) = $0 { spike.set(choosing, to: url) }
+        }
+    }
+}
+
+/// Settings > TMDB: the read access token, kept only in the Keychain.
+struct TokenSection: View {
+    private let store = TokenStore()
+    @State private var draft = ""
+    @State private var saved = false
+    @State private var failure: String?
+
+    var body: some View {
+        Section {
+            LabeledContent("Read Access Token") {
+                if saved {
+                    HStack {
+                        Label("Saved in Keychain", systemImage: "checkmark.circle")
+                            .foregroundStyle(.secondary)
+                        Button("Remove", action: remove)
+                    }
+                } else {
+                    HStack {
+                        SecureField("Read Access Token", text: $draft, prompt: Text("Paste token"))
+                            .labelsHidden()
+                            .onSubmit(save)
+                        Button("Save", action: save)
+                            .disabled(TokenStore.normalized(draft) == nil)
+                    }
+                }
+            }
+        } header: {
+            Text("TMDB")
+        } footer: {
+            if let failure {
+                Text(failure).foregroundStyle(.red)
+            } else {
+                Text("Find it at themoviedb.org under Settings > API.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .onAppear { saved = store.hasToken }
+    }
+
+    private func save() {
+        do {
+            try store.save(draft)
+            draft = ""
+            failure = nil
+            saved = true
+        } catch {
+            failure = message(for: error)
+        }
+    }
+
+    private func remove() {
+        do {
+            try store.remove()
+            failure = nil
+            saved = false
+        } catch {
+            failure = message(for: error)
+        }
+    }
+
+    private func message(for error: any Error) -> String {
+        switch error as? TokenStore.Failure {
+        case .empty: "Paste a token first."
+        case .keychain(let status):
+            "Keychain error: \(SecCopyErrorMessageString(status, nil) as String? ?? "\(status)")"
+        case nil: error.localizedDescription
         }
     }
 }
