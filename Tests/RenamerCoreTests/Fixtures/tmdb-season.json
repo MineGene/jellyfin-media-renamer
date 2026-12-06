@@ -1,0 +1,15 @@
+{
+  "_id": "5256c89f19c2956ff6046d47",
+  "air_date": "2005-03-26",
+  "episodes": [
+    {"air_date": "2005-03-26", "episode_number": 1, "episode_type": "standard", "id": 941505, "name": "Rose", "overview": "", "production_code": "", "runtime": 45, "season_number": 1, "show_id": 57243, "still_path": null, "vote_average": 7.1, "vote_count": 50, "crew": [], "guest_stars": []},
+    {"air_date": "2005-04-02", "episode_number": 2, "episode_type": "standard", "id": 941506, "name": "The End of the World", "overview": "", "production_code": "", "runtime": 45, "season_number": 1, "show_id": 57243, "still_path": null, "vote_average": 7.0, "vote_count": 45, "crew": [], "guest_stars": []},
+    {"air_date": null, "episode_number": 3, "episode_type": "standard", "id": 941507, "name": "The Unquiet Dead", "overview": "", "production_code": "", "runtime": null, "season_number": 1, "show_id": 57243, "still_path": null, "vote_average": 0, "vote_count": 0, "crew": [], "guest_stars": []}
+  ],
+  "name": "Series 1",
+  "overview": "",
+  "id": 7214,
+  "poster_path": null,
+  "season_number": 1,
+  "vote_average": 7.2
+}
