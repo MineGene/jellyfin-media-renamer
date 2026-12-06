@@ -4,6 +4,7 @@ Newest first.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-06 | Library folders live in Settings; main window is one drop target; log only in Window > Activity Log | Project owner's feedback, macOS HIG |
 | 2026-12-06 | SwiftPM package + bundle script instead of an Xcode project | Plain text files Claude can edit and review; no pbxproj churn |
 | 2026-12-06 | Squash merge only, commit message = PR title | Claude attribution stays on PRs, main stays clean |
 | 2026-12-06 | No database; memory only per session | Privacy and size; disk cache only if re-scans prove slow |
