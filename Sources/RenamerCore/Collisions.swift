@@ -96,3 +96,4 @@ public enum Collisions {
         }
     }
 }
+let   badLint=1
