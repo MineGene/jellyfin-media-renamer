@@ -4,3 +4,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Wait before proposing a new release, so a compromised one is usually caught and pulled first.
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
