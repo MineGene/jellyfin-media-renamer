@@ -79,7 +79,7 @@ Multiple selection: shows only what the rows share (e.g. Match when all are one 
 
 - **Apply** is the one prominent toolbar button, trailing edge. [toolbars] "use the prominent style for key actions… only one primary action, on the trailing side".
 - Label follows the selection, like Photos Import's "Import All New Photos" / "Import Selected Photos": **Apply All** with nothing selected, **Apply Selected** with Ready rows selected. File > Apply, ⌘Return. Needs Attention rows are never applied.
-- No preview sheet, no confirmation: the action is undoable. [alerts], [feedback]. See open question 1.
+- No preview sheet, no confirmation: the action is undoable. [alerts], [feedback]. Decided, see open question 1.
 - Moves on one volume are instant; if a batch takes over a second, the bottom bar shows "Moving 12 of 48" with a determinate bar and Stop. [progress-indicators] "let people halt processing". Moves already done stay and are undoable.
 - Applied rows leave the list. The bottom bar confirms once: "Moved 48 files". [feedback] confirm significant actions, briefly.
 - A file that fails stays, moved to Needs Attention with the system's reason. No alert unless nothing could move. [feedback] "show people when a command can't be carried out and help them understand why".
@@ -143,13 +143,13 @@ Separate window (Window > Activity Log), read-only, selectable text, this sessio
 ## Changes to the roadmap this implies
 
 - **Auto-resolve duplicates:** automatic, no command; Needs Attention and Ready sections ship with it.
-- **Preview before bulk actions:** dropped (open question 1).
+- **Preview before bulk actions:** dropped (decided, open question 1).
 - **Apply and undo:** Apply All / Apply Selected, bottom-bar progress, failures to Needs Attention.
 - Toolbar button renamed Inspector; Detected and Subtitles columns hidden by default.
 
 ## Open questions (recommendation first)
 
-1. **Drop the preview sheet?** Yes. The HIG says not to confirm undoable actions, Finder and Photos Import don't, and the Ready list already shows every move. Keeps one fewer roadmap item. If the project owner still wants a safety net, keep it only when Apply would move files to the Trash.
+1. **Drop the preview sheet?** Decided 2026-12-07 by the project owner: dropped; Undo is the safety net.
 2. **Ready collapsed to one line?** No, keep it expanded. Without a preview sheet it is the preview, and SwiftUI Table sections may not collapse natively (would need custom code). Revisit after using it.
 3. **Uncertain matches in Needs Attention?** No for now. Only matches without an exact title would qualify; showing them all would bring back the review work the design removes. Revisit after the real-folder test.
 4. **Better copy already in the library:** ask (Needs Attention), as in §6. The app never replaces a library file on its own.
