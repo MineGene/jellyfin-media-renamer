@@ -24,7 +24,11 @@ final class SandboxSpike {
     var canUndo: Bool { !mover.applied.isEmpty }
 
     init() {
-        LibraryFolder.allCases.forEach(restore)
+        if let fixture = Fixture.current {
+            folders = [.movies: fixture.movies, .shows: fixture.shows]
+        } else {
+            LibraryFolder.allCases.forEach(restore)
+        }
     }
 
     func set(_ folder: LibraryFolder, to url: URL) {

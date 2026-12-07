@@ -15,5 +15,9 @@ let package = Package(
             dependencies: ["RenamerCore"],
             resources: [.copy("Fixtures")]
         ),
+        .testTarget(
+            name: "AppTests",
+            dependencies: ["JellyfinMediaRenamer", "RenamerCore"]
+        ),
     ]
 )

@@ -26,3 +26,21 @@ jobs:
         run: swift test
       - name: Bundle and verify signature
         run: scripts/bundle.sh 0.0.0 ${{ github.run_number }}
+      - name: UI tests
+        run: >
+          xcodebuild test -project Tests/AppUITests/AppUITests.xcodeproj
+          -scheme AppUITests -destination platform=macOS
+          -resultBundlePath build/UITests.xcresult
+      - name: Export UI test screenshots
+        if: always()
+        run: >
+          xcrun xcresulttool export attachments --path build/UITests.xcresult
+          --output-path build/screenshots
+      - name: Upload UI test screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ui-test-results
+          path: build/screenshots
+          if-no-files-found: ignore
+          retention-days: 14
