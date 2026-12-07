@@ -113,6 +113,16 @@ final class SmokeTests: XCTestCase {
         snap(app, "Auto-load folder removed")
     }
 
+    @MainActor func testAboutShowsTMDBAttribution() throws {
+        let app = try launch()
+        app.menuBars.menuBarItems["Jellyfin Media Renamer"].click()
+        app.menuItems["About Jellyfin Media Renamer"].click()
+        let notice = app.staticTexts.containing(NSPredicate(format: "value CONTAINS 'TMDB API'"))
+            .firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 5), app.debugDescription)
+        snap(app, "About")
+    }
+
     @MainActor private func openInspector(_ app: XCUIApplication) -> XCUIElement {
         app.toolbars.buttons["Fix Match"].click()
         let inspector = app.descendants(matching: .any)["fixMatch"]

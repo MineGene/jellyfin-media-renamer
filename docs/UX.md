@@ -132,7 +132,7 @@ Every toolbar item is also in the menu bar. [toolbars], [the-menu-bar], [keyboar
 | View | Show/Hide Inspector | ⌥⌘I |
 | View | Match Again | ⌘R |
 | Window | Activity Log | ⌥⌘L |
-| Help | About (TMDB attribution) | |
+| App | About Jellyfin Media Renamer (system panel, TMDB attribution) | |
 
 ⌥⌘L follows Safari's Downloads window; ⌥⌘I follows Finder's inspector.
 
