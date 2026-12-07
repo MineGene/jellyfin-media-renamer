@@ -29,3 +29,4 @@ Newest first.
 | 2026-12-06 | App Sandbox on, ad-hoc signed, launched after xattr | No developer key |
 | 2026-12-06 | Subtitles move and rename with their video | Project owner's request |
 | 2026-12-06 | Backlog in ROADMAP.md, no GitHub issues | Only Claude uses GitHub |
+| 2026-12-07 | CI runs on pull requests only; push to main just bundles and releases | Main only gets squash merges of green PRs, so re-testing wasted runner minutes |
