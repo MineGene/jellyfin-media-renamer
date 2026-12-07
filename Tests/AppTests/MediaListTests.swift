@@ -138,6 +138,39 @@ struct MediaListTests {
         #expect(list.rows.map(\.id) == [matrix])
     }
 
+    /// Same extension: the old copy goes to the Duplicates folder. Other extension: to the Trash.
+    @Test(arguments: ["mkv", "mp4"]) func replaceMovesLibraryCopyAside(ext: String) async throws {
+        let library = "Movies/The Matrix (1999) [tmdbid-603]/The Matrix (1999) [tmdbid-603].\(ext)"
+        let files = Self.files.filter { !$0.hasPrefix("Movies/") } + [library]
+        let (list, fixture) = try await loaded(files)
+        let matrix = id(list, Self.matrix)
+        try await settle { list.better[matrix] != nil }
+        list.keep(matrix, among: list.copies(of: matrix))
+        let old = fixture.root.appending(path: library)
+        let target = fixture.movies.appending(path: try #require(list.plannedPath(matrix)))
+        let duplicates = ext == "mkv" ? fixture.root.appending(path: "Duplicates") : nil
+        if let duplicates {
+            try FileManager.default.createDirectory(
+                at: duplicates, withIntermediateDirectories: true)
+        }
+        let before = tree(fixture.root)
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        undo.beginUndoGrouping()
+        list.apply([matrix], duplicates: duplicates, undoManager: undo)
+        undo.endUndoGrouping()
+        #expect(list.failures[matrix] == nil)
+        #expect(list.result == "Moved 1 file")
+        #expect(FileManager.default.fileExists(atPath: target.path))
+        #expect(FileManager.default.fileExists(atPath: old.path) == (ext == "mkv"))
+        if let duplicates {
+            let aside = duplicates.appending(path: old.lastPathComponent)
+            #expect(FileManager.default.fileExists(atPath: aside.path))
+        }
+        undo.undo()
+        #expect(tree(fixture.root) == before)
+    }
+
     @Test func failedMoveNeedsAttention() async throws {
         let (list, fixture) = try await loaded()
         let rose = id(list, "Doctor.Who.2005.S01E01.720p.mkv")
