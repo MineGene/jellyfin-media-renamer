@@ -10,7 +10,7 @@ One item per PR. Done when its "done when" is true and CI is green.
 - [x] Settings: TMDB token (Keychain) next to the library folders. Done when: the token survives relaunch.
 - [x] TMDB client: search movie/tv, season details, en-AU, 429 backoff, ~20 concurrent. Done when: decoding tests pass on recorded fixtures.
 - [x] Main window: load via picker and drag, allowlist filter, table current vs new, No change hidden, clear. Done when: a 3,000-file folder lists in about a second.
-- [ ] Matching: one search per show, progressive fill, ranked alternatives. Done when: a real sample folder matches.
+- [x] Matching: one search per show, progressive fill, ranked alternatives. Done when: a real sample folder matches.
 - [ ] Fix matches: inspector with alternatives and manual search. Done when: the project owner can re-point a wrong match.
 - [ ] Duplicates and collisions: same target, existing in library, existing untagged show folder. Done when: no path is ever overwritten in tests.
 - [ ] Apply and undo: selected rows, subtitles move too, undo until quit, empty created folders removed. Done when: apply then undo restores the original tree exactly.

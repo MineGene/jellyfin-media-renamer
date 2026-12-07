@@ -116,6 +116,7 @@ struct TokenSection: View {
             draft = ""
             failure = nil
             saved = true
+            NotificationCenter.default.post(name: .tmdbTokenChanged, object: nil)
         } catch {
             failure = message(for: error)
         }
@@ -126,6 +127,7 @@ struct TokenSection: View {
             try store.remove()
             failure = nil
             saved = false
+            NotificationCenter.default.post(name: .tmdbTokenChanged, object: nil)
         } catch {
             failure = message(for: error)
         }
@@ -139,6 +141,11 @@ struct TokenSection: View {
         case nil: error.localizedDescription
         }
     }
+}
+
+extension Notification.Name {
+    /// Posted by Settings when the TMDB token is saved or removed.
+    static let tmdbTokenChanged = Notification.Name("TMDBTokenChanged")
 }
 
 /// Window > Activity Log: what the app did this session.

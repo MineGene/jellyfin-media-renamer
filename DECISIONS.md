@@ -4,6 +4,11 @@ Newest first.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-07 | Matching ranks TMDB results by exact title (or original title), then same year (±1 counts half), else TMDB order; the next 9 are kept as alternatives | Simple and predictable; Fix matches picks from the alternatives |
+| 2026-12-07 | Files with `[tmdbid-N]` in name or folder skip search and use that title; a year-filtered search with no results retries without the year | Fewer requests; release years often differ by region |
+| 2026-12-07 | Multi-episode files take the first episode's title; a missing season keeps the name without a title | Short names; never blocks a match |
+| 2026-12-07 | No change episodes are matched too and return to the list when their episode title differs | Completes the No change rule above |
+| 2026-12-07 | Token read from the Keychain once per launch, on the first match | One prompt per update at most |
 | 2026-12-06 | No change = file already at its Jellyfin path inside the library, `[tmdbid-N]` on its folder, tidy subtitle names; episode titles checked later by Matching | Decidable instantly from names, no TMDB call |
 | 2026-12-06 | Videos in Jellyfin extras folders (Extras, Trailers, Sample…) and `-trailer`/`-sample` files are not listed | Extras are out of scope; they must not be renamed as movies |
 | 2026-12-06 | Spike's test move buttons removed from the window; Apply and undo brings real ones | The list is now the real UI |
