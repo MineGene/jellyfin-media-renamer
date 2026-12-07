@@ -58,6 +58,34 @@ struct MatcherTests {
         #expect(await rejected.match([film])[film.id] == .unauthorized)
     }
 
+    @Test func repointKeepsAlternativesAndFetchesNewSeason() async throws {
+        let router = Router(["/3/tv/121/season/1": "tmdb-season"])
+        let episode = item("/in/Doctor.Who.S01E02.mkv")
+        let classic = LibraryTitle(name: "Doctor Who", year: 1963, tmdbID: 121)
+        let modern = LibraryTitle(name: "Doctor Who", year: 2005, tmdbID: 57243)
+        let results = await router.matcher().match([episode], to: classic, alternatives: [modern])
+        let match = try #require(results[episode.id]?.match)
+        #expect(router.paths == ["/3/tv/121/season/1"])
+        let file = "Doctor Who (1963) S01E02 The End of the World.mkv"
+        #expect(match.path == "Doctor Who (1963) [tmdbid-121]/Season 01/\(file)")
+        #expect(match.alternatives == [modern])
+
+        let film = item("/in/Matrix.mkv")
+        let matrix = LibraryTitle(name: "The Matrix", year: 1999, tmdbID: 603)
+        let movie = await router.matcher().match([film], to: matrix, alternatives: [])
+        let base = "The Matrix (1999) [tmdbid-603]"
+        #expect(movie[film.id]?.match?.path == "\(base)/\(base).mkv")
+    }
+
+    @Test func manualSearchReadsTrailingYear() async throws {
+        let router = Router(["/3/search/tv": "tmdb-search-tv"])
+        let shows = try await router.matcher().search(" Doctor Who (1963) ", tv: true)
+        #expect(shows.map(\.tmdbID) == [121, 57243])
+        #expect(try await router.matcher().search("1917", tv: true).count == 2)
+        #expect(try await router.matcher().search("  ", tv: true).isEmpty)
+        #expect(router.paths == ["/3/search/tv", "/3/search/tv"])
+    }
+
     @Test func rankPrefersExactTitleAndYear() {
         let candidates = [
             Matcher.Candidate(title: LibraryTitle(name: "Dune: Part Two", year: 2024, tmdbID: 1)),
@@ -102,9 +130,13 @@ private final class Router: Sendable {
 
     var paths: [String] { asked.withLock { $0 } }
 
-    func match(_ items: [MediaItem], showFolders: [String] = []) async -> [URL: MatchOutcome] {
+    func matcher(showFolders: [String] = []) -> Matcher {
         let client = TMDBClient(token: "t", transport: { try self.respond($0) }, sleep: { _ in })
-        await Matcher(client: client, showFolders: showFolders).match(items) { results in
+        return Matcher(client: client, showFolders: showFolders)
+    }
+
+    func match(_ items: [MediaItem], showFolders: [String] = []) async -> [URL: MatchOutcome] {
+        await matcher(showFolders: showFolders).match(items) { results in
             self.found.withLock { $0.merge(results) { $1 } }
         }
         return found.withLock { $0 }
