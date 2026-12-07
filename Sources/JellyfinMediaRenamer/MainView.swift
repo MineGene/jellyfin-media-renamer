@@ -8,6 +8,7 @@ struct MainView: View {
     @State private var selection = Set<MediaItem.ID>()
     @State private var choosingFiles = false
     @State private var dropTargeted = false
+    @State private var query = ""
 
     var body: some View {
         content
@@ -56,7 +57,8 @@ struct MainView: View {
                 Button("Add Files…") { choosingFiles = true }
             }
         } else {
-            table
+            let rows = list.rows(matching: query)
+            table(rows)
                 .overlay {
                     if list.scanning > 0 && list.rows.isEmpty {
                         ProgressView("Listing Files…")
@@ -64,37 +66,42 @@ struct MainView: View {
                         ContentUnavailableView(
                             "No Changes Needed", systemImage: "checkmark.circle",
                             description: Text("Every file is already named for Jellyfin."))
+                    } else if rows.isEmpty {
+                        ContentUnavailableView.search(text: query)
                     }
                 }
-                .safeAreaInset(edge: .bottom, spacing: 0) { statusBar }
+                .safeAreaInset(edge: .bottom, spacing: 0) { statusBar(shown: rows.count) }
+                .searchable(text: $query, placement: .toolbar)
         }
     }
 
-    private var table: some View {
-        Table(list.rows, selection: $selection, sortOrder: $list.sortOrder) {
-            TableColumn("Current Name", value: \.name, comparator: .localizedStandard) { item in
-                Text(item.name).help(item.video.path)
+    /// Full-width style so the last column reaches the window edge, like Activity Monitor.
+    private func table(_ rows: [Row]) -> some View {
+        Table(rows, selection: $selection, sortOrder: $list.sortOrder) {
+            TableColumn("Current Name", value: \.name, comparator: .localizedStandard) { row in
+                Text(row.name).help(row.item.video.path)
             }
-            TableColumn("Detected", value: \.detected, comparator: .localizedStandard) { item in
-                Text(item.detected)
+            TableColumn("Detected", value: \.detected, comparator: .localizedStandard) { row in
+                Text(row.detected)
             }
-            TableColumn("Subtitles", value: \.subtitleCount) { item in
-                Text(item.subtitles.count, format: .number)
-                    .help(item.subtitles.map(\.lastPathComponent).joined(separator: "\n"))
+            TableColumn("Subtitles", value: \.subtitleCount) { row in
+                Text(row.subtitleCount, format: .number)
+                    .help(row.item.subtitles.map(\.lastPathComponent).joined(separator: "\n"))
             }
             .width(min: 60, ideal: 70, max: 90)
-            TableColumn("New Name") { item in
-                newName(item)
+            TableColumn("New Name", value: \.newName, comparator: .localizedStandard) { row in
+                newName(row)
             }
         }
+        .tableStyle(.bordered(alternatesRowBackgrounds: true))
         .onDeleteCommand {
             list.remove(selection)
             selection.removeAll()
         }
     }
 
-    @ViewBuilder private func newName(_ item: MediaItem) -> some View {
-        switch list.matches[item.id] {
+    @ViewBuilder private func newName(_ row: Row) -> some View {
+        switch list.matches[row.id] {
         case .matched(let match):
             let folder = match.isEpisode ? LibraryFolder.shows : .movies
             Text((match.path as NSString).lastPathComponent)
@@ -110,7 +117,7 @@ struct MainView: View {
         }
     }
 
-    private var statusBar: some View {
+    private func statusBar(shown: Int) -> some View {
         HStack {
             if let problem = list.tokenProblem {
                 Label(
@@ -124,6 +131,9 @@ struct MainView: View {
                 Divider().frame(height: 12)
             }
             Text("\(list.rows.count) to rename, \(list.unchanged.count) No change (hidden)")
+            if shown < list.rows.count {
+                Text("· \(shown) shown")
+            }
             if !selection.isEmpty {
                 Text("· \(selection.count) selected")
             }

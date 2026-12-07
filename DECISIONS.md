@@ -30,3 +30,5 @@ Newest first.
 | 2026-12-06 | Subtitles move and rename with their video | Project owner's request |
 | 2026-12-06 | Backlog in ROADMAP.md, no GitHub issues | Only Claude uses GitHub |
 | 2026-12-07 | CI runs on pull requests only; push to main just bundles and releases | Main only gets squash merges of green PRs, so re-testing wasted runner minutes |
+| 2026-12-07 | Main window: sortable New Name, full-width table, toolbar search; auto-load folders added to the roadmap | Project owner's feedback on real data |
+| 2026-12-07 | tmdbid tag on movie names and show folders only, not on episode files | Jellyfin convention |
