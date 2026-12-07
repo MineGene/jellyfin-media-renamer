@@ -68,14 +68,14 @@ struct MainView: View {
     }
 
     private var table: some View {
-        Table(list.rows, selection: $selection) {
-            TableColumn("Current Name") { item in
-                Text(item.video.lastPathComponent).help(item.video.path)
+        Table(list.rows, selection: $selection, sortOrder: $list.sortOrder) {
+            TableColumn("Current Name", value: \.name, comparator: .localizedStandard) { item in
+                Text(item.name).help(item.video.path)
             }
-            TableColumn("Detected") { item in
+            TableColumn("Detected", value: \.detected, comparator: .localizedStandard) { item in
                 Text(item.detected)
             }
-            TableColumn("Subtitles") { item in
+            TableColumn("Subtitles", value: \.subtitleCount) { item in
                 Text(item.subtitles.count, format: .number)
                     .help(item.subtitles.map(\.lastPathComponent).joined(separator: "\n"))
             }
@@ -117,10 +117,12 @@ struct MainView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItemGroup {
             Button("Add Files…", systemImage: "plus") { choosingFiles = true }
+                .help("Add files or folders")
             Button("Clear", systemImage: "xmark.circle") {
                 list.clear()
                 selection.removeAll()
             }
+            .help("Remove all files from the list")
             .disabled(list.isEmpty)
         }
     }
