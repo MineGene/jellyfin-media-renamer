@@ -4,6 +4,8 @@ Newest first.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-07 | docs/UX.md is the UX plan; preview sheet dropped (Undo is the safety net); duplicates auto-resolve without a command; Needs Attention and Ready sections | Project owner's sign-off on a HIG-based plan; HIG says not to confirm undoable actions |
+| 2026-12-07 | UI PRs need a `HIG: <url>` line in the description; the ci job checks it | Keeps every UI decision tied to the current HIG without a manual step |
 | 2026-12-07 | File details: AVFoundation for MP4/MOV and other formats it opens; a small built-in reader for MKV/WebM track headers (first 2 MB, Foundation only); size from the file system, bitrate = size / runtime; sidecar languages from file names; details read on demand, memory only | AVFoundation can't open Matroska and most downloads are MKV (project owner chose the built-in reader) |
 | 2026-12-07 | UI smoke tests live in a small Xcode project (`Tests/AppUITests`, one UI-testing target, no app target) that launches the bundled app by path; the package stays SwiftPM | SwiftPM has no UI test targets; Apple's advice is an Xcode project for UI tests |
 | 2026-12-07 | Test mode: env `JMR_FIXTURE` gives dummy files in the app's temp folder and stored TMDB responses by path; no Keychain, no network | UI tests run on CI without a token or TMDB |

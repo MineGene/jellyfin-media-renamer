@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -15,6 +16,16 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
+      - name: HIG citation
+        # UI changes must cite the HIG page they follow (CLAUDE.md). Reads the PR live, so a re-run sees edits.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          if gh api "$PR/files?per_page=100" --jq '.[].filename' | grep -qE '^(Sources/JellyfinMediaRenamer|App)/'; then
+            gh api "$PR" --jq .body | grep -qE '^HIG: https://developer\.apple\.com/design/human-interface-guidelines/' \
+              || { echo "::error::UI change: add a line 'HIG: <developer.apple.com HIG page URL>' to the PR description, then re-run."; exit 1; }
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Toolchain
         run: swift --version && xcodebuild -version
