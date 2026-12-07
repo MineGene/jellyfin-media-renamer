@@ -13,6 +13,13 @@ final class MediaList {
     private(set) var matches: [URL: MatchOutcome] = [:]
     private(set) var matching = 0
     private(set) var tokenProblem: TokenProblem?
+    /// Rows that would land on a taken episode or movie; Apply skips them.
+    private(set) var conflicts: [URL: Collision] = [:]
+    /// Version labels the project owner chose with Keep Both.
+    private(set) var versions: [URL: String] = [:]
+    private var movies: URL?
+    private var shows: URL?
+    private var conflictCheck = 0
     private var client: TMDBClient?
     private var generation = 0
     /// Table sort order; new rows are sorted in. Name first by default.
@@ -37,6 +44,8 @@ final class MediaList {
         for url in urls {
             _ = url.startAccessingSecurityScopedResource()
         }
+        self.movies = movies
+        self.shows = shows
         let known = Set(rows.map(\.id) + unchanged.map(\.id))
         scanning += 1
         Task {
@@ -59,18 +68,46 @@ final class MediaList {
 
     func remove(_ ids: Set<URL>) {
         rows.removeAll { ids.contains($0.id) }
+        checkConflicts()
+    }
+
+    /// Keeps flagged rows next to the taken file as Jellyfin versions named by resolution.
+    func keepBoth(_ ids: Set<URL>) {
+        for id in ids where conflicts[id] != nil {
+            guard let row = rows.first(where: { $0.id == id }), let label = row.item.parsed.quality
+            else { continue }
+            versions[id] = label
+        }
+        refreshNames()
+        checkConflicts()
+    }
+
+    /// Keeps this row and takes the other listed duplicates off the list; no file is touched.
+    func keepOnly(_ id: URL) {
+        guard case .duplicate(let others) = conflicts[id] else { return }
+        remove(Set(others))
+    }
+
+    func canKeepBoth(_ ids: Set<URL>) -> Bool {
+        rows.contains { row in
+            ids.contains(row.id) && conflicts[row.id] != nil && row.item.parsed.quality != nil
+        }
     }
 
     func clear() {
         rows.removeAll()
         unchanged.removeAll()
         matches.removeAll()
+        conflicts.removeAll()
+        versions.removeAll()
         matching = 0
         generation += 1
     }
 
     /// Matches again with the new token whatever has no result or failed.
     func tokenChanged(movies: URL?, shows: URL?) {
+        self.movies = movies
+        self.shows = shows
         client = nil
         tokenProblem = nil
         generation += 1
@@ -94,6 +131,8 @@ final class MediaList {
     /// Re-points every row of `group` to `title`; the old match joins the alternatives.
     func repoint(_ group: MatchGroup, to title: LibraryTitle, movies: URL?, shows: URL?) {
         guard let client = makeClient() else { return }
+        self.movies = movies
+        self.shows = shows
         let previous = group.current.map { [$0.title] + $0.alternatives } ?? []
         let alternatives = previous.filter { $0.tmdbID != title.tmdbID }
         let matcher = makeMatcher(client, movies, shows)
@@ -104,7 +143,7 @@ final class MediaList {
         }
         Task {
             let results = await matcher.match(group.items, to: title, alternatives: alternatives)
-            receive(results, generation: generation, shows: shows)
+            receive(results, generation: generation)
         }
     }
 
@@ -123,7 +162,7 @@ final class MediaList {
         matching += items.count
         Task {
             await matcher.match(items) { results in
-                await self.receive(results, generation: generation, shows: shows)
+                await self.receive(results, generation: generation)
             }
         }
     }
@@ -134,7 +173,7 @@ final class MediaList {
             showFolders: Self.folders(in: shows))
     }
 
-    private func receive(_ results: [URL: MatchOutcome], generation: Int, shows: URL?) {
+    private func receive(_ results: [URL: MatchOutcome], generation: Int) {
         guard generation == self.generation else { return }
         matching -= results.count
         matches.merge(results) { $1 }
@@ -146,22 +185,59 @@ final class MediaList {
                 guard case .matched(let match) = results[item.id] else { return false }
                 return MediaScan.relativePath(item.video, under: shows) != match.path
             }.map(\.id))
-        for index in rows.indices where results[rows[index].id] != nil {
-            rows[index].newName = Self.newName(matches[rows[index].id])
-        }
         let back = unchanged.filter { outdated.contains($0.id) }.map(row)
         rows = (rows + back).sorted(using: sortOrder)
         unchanged.removeAll { outdated.contains($0.id) }
+        refreshNames()
+        checkConflicts()
     }
 
     private func row(_ item: MediaItem) -> Row {
-        Row(item: item, newName: Self.newName(matches[item.id]))
+        Row(item: item, newName: newName(item.id))
+    }
+
+    /// Where the row goes, relative to the Movies or Shows folder, with any chosen version.
+    func plannedPath(_ id: URL) -> String? {
+        guard case .matched(let match) = matches[id] else { return nil }
+        guard let label = versions[id] else { return match.path }
+        return Collisions.versioned(match.path, label: label)
     }
 
     /// The New Name file name, or empty until matched so unmatched rows sort together.
-    private static func newName(_ outcome: MatchOutcome?) -> String {
-        guard case .matched(let match) = outcome else { return "" }
-        return (match.path as NSString).lastPathComponent
+    private func newName(_ id: URL) -> String {
+        plannedPath(id).map { ($0 as NSString).lastPathComponent } ?? ""
+    }
+
+    private func refreshNames() {
+        for index in rows.indices {
+            rows[index].newName = newName(rows[index].id)
+        }
+    }
+
+    /// Looks for taken targets off the main thread; only the latest check is kept.
+    private func checkConflicts() {
+        let moves = rows.compactMap { row -> PlannedMove? in
+            guard case .matched(let match) = matches[row.id], let path = plannedPath(row.id)
+            else { return nil }
+            return PlannedMove(source: row.id, path: path, isEpisode: match.isEpisode)
+        }
+        let (movies, shows) = (movies, shows)
+        conflictCheck += 1
+        let check = conflictCheck
+        Task {
+            let found = await Task.detached {
+                Collisions.check(moves) { folder, isEpisode in
+                    guard let root = isEpisode ? shows : movies else { return [] }
+                    let files = try? FileManager.default.contentsOfDirectory(
+                        at: root.appending(path: folder, directoryHint: .isDirectory),
+                        includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+                    return files ?? []
+                }
+            }.value
+            if check == conflictCheck {
+                conflicts = found
+            }
+        }
     }
 
     /// Reads the token once per launch; reading may show one Keychain prompt per update.

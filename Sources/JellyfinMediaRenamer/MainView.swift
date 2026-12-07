@@ -108,6 +108,13 @@ struct MainView: View {
                 fixing = true
             }
             .disabled(ids.isEmpty)
+            Divider()
+            Button("Keep Both as Versions") { list.keepBoth(ids) }
+                .disabled(!list.canKeepBoth(ids))
+            Button("Keep This One") {
+                if let id = ids.first { list.keepOnly(id) }
+            }
+            .disabled(ids.count != 1 || !isDuplicate(ids.first))
         } primaryAction: { ids in
             selection = ids
             fixing = true
@@ -122,8 +129,14 @@ struct MainView: View {
         switch list.matches[row.id] {
         case .matched(let match):
             let folder = match.isEpisode ? LibraryFolder.shows : .movies
-            Text((match.path as NSString).lastPathComponent)
-                .help("\(folder.rawValue)/\(match.path)")
+            let path = list.plannedPath(row.id) ?? match.path
+            if let conflict = list.conflicts[row.id] {
+                Label(row.newName, systemImage: "exclamationmark.triangle.fill")
+                    .symbolRenderingMode(.multicolor)
+                    .help(describe(conflict))
+            } else {
+                Text(row.newName).help("\(folder.rawValue)/\(path)")
+            }
         case .notFound:
             Text("No match found").foregroundStyle(.secondary)
         case .unauthorized:
@@ -132,6 +145,21 @@ struct MainView: View {
             Text("Lookup failed").foregroundStyle(.secondary).help(reason)
         case nil:
             Text(list.matching > 0 ? "Matching…" : "Not matched yet").foregroundStyle(.secondary)
+        }
+    }
+
+    private func isDuplicate(_ id: URL?) -> Bool {
+        guard let id, case .duplicate = list.conflicts[id] else { return false }
+        return true
+    }
+
+    private func describe(_ conflict: Collision) -> String {
+        switch conflict {
+        case .duplicate(let others):
+            let names = others.map(\.lastPathComponent).joined(separator: "\n")
+            return "Will not be applied. Also the new name of:\n\(names)"
+        case .inLibrary(let name):
+            return "Will not be applied. Already in the library as:\n\(name)"
         }
     }
 
@@ -149,6 +177,9 @@ struct MainView: View {
                 Divider().frame(height: 12)
             }
             Text("\(list.rows.count) to rename, \(list.unchanged.count) No change (hidden)")
+            if !list.conflicts.isEmpty {
+                Text("· \(list.conflicts.count) in conflict")
+            }
             if shown < list.rows.count {
                 Text("· \(shown) shown")
             }
