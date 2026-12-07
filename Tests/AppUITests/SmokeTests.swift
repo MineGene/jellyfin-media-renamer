@@ -117,8 +117,8 @@ final class SmokeTests: XCTestCase {
         let app = try launch()
         app.menuBars.menuBarItems["Jellyfin Media Renamer"].click()
         app.menuItems["about"].click()
-        let notice = app.staticTexts.containing(
-            NSPredicate(format: "value CONTAINS 'TMDB API'")).firstMatch
+        let notice = app.staticTexts.containing(NSPredicate(format: "value CONTAINS 'TMDB API'"))
+            .firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 5), app.debugDescription)
         snap(app, "About")
     }

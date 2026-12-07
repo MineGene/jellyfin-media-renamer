@@ -60,7 +60,8 @@ struct AboutCommand: Commands {
         text.addAttribute(.link, value: URL(string: "https://www.themoviedb.org")!, range: link)
         let centred = NSMutableParagraphStyle()
         centred.alignment = .center
-        text.addAttribute(.paragraphStyle, value: centred, range: NSRange(location: 0, length: text.length))
+        let whole = NSRange(location: 0, length: text.length)
+        text.addAttribute(.paragraphStyle, value: centred, range: whole)
         return text
     }
 }
