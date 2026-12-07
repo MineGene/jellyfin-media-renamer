@@ -5,6 +5,7 @@ import RenamerCore
 ///
 /// UI tests launch the app with `JMR_FIXTURE` = `{"files": [path], "tmdb": {path: response}}`.
 /// Files under `Movies/` and `Shows/` start in the library; the rest are dropped in on launch.
+/// A file is empty unless its path ends in `|bytes`, e.g. `Film.mkv|2000`.
 /// TMDB requests are answered by path; unknown paths get 404.
 struct Fixture {
     let root: URL
@@ -35,12 +36,14 @@ struct Fixture {
             try manager.createDirectory(
                 at: root.appending(path: folder), withIntermediateDirectories: true)
         }
-        for file in files {
+        for entry in files {
+            let parts = entry.split(separator: "|")
+            let file = String(parts[0])
             let inLibrary = file.hasPrefix("Movies/") || file.hasPrefix("Shows/")
             let url = root.appending(path: inLibrary ? file : "Downloads/\(file)")
             try manager.createDirectory(
                 at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data().write(to: url)
+            try Data(count: parts.count > 1 ? Int(parts[1]) ?? 0 : 0).write(to: url)
         }
         client = TMDBClient(token: "fixture", transport: { try Self.answer($0, from: tmdb) })
     }

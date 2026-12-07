@@ -13,6 +13,7 @@ struct MainView: View {
     @State private var autosize: Any?
     /// Hidden, reordered and resized columns, kept across launches.
     @AppStorage("tableColumns") private var savedColumns = Data()
+    @AppStorage(CopyPreferences.key) private var duplicateSettings = Data()
 
     var body: some View {
         content
@@ -47,7 +48,11 @@ struct MainView: View {
                 .accessibilityIdentifier("fixMatch")
             }
             .toolbar { toolbar }
+            .onChange(of: duplicateSettings, initial: true) {
+                list.preferences = CopyPreferences(saved: duplicateSettings)
+            }
             .onAppear {
+                list.note = { spike.note($0) }
                 if let fixture = Fixture.current {
                     add([fixture.downloads])
                 }
@@ -97,10 +102,14 @@ struct MainView: View {
         }
     }
 
+    /// Needs Attention (only when non-empty) above Ready; set-aside duplicates leave the table.
     /// Full-width style so the last column reaches the window edge, like Activity Monitor.
     private func table(_ rows: [Row]) -> some View {
-        Table(
-            rows, selection: $selection, sortOrder: $list.sortOrder, columnCustomization: columns
+        let attention = rows.filter { list.status($0.id).needsAttention }
+        let ready = rows.filter { list.status($0.id) == .ready }
+        return Table(
+            of: Row.self, selection: $selection, sortOrder: $list.sortOrder,
+            columnCustomization: columns
         ) {
             TableColumn("Current Name", value: \.name, comparator: .localizedStandard) { row in
                 Text(row.name).help(row.item.video.path)
@@ -121,6 +130,15 @@ struct MainView: View {
                 newName(row)
             }
             .customizationID("newName")
+        } rows: {
+            if !attention.isEmpty {
+                Section("Needs Attention (\(attention.count))") {
+                    ForEach(attention) { TableRow($0) }
+                }
+            }
+            Section("Ready (\(ready.count))") {
+                ForEach(ready) { TableRow($0) }
+            }
         }
         .tableStyle(.bordered(alternatesRowBackgrounds: true))
         .accessibilityIdentifier("mediaTable")
@@ -130,10 +148,6 @@ struct MainView: View {
             Divider()
             Button("Keep Both as Versions") { list.keepBoth(ids) }
                 .disabled(!list.canKeepBoth(ids))
-            Button("Keep This One") {
-                if let id = ids.first { list.keepOnly(id) }
-            }
-            .disabled(ids.count != 1 || !isDuplicate(ids.first))
         } primaryAction: { ids in
             fix(ids)
         }
@@ -169,50 +183,29 @@ struct MainView: View {
         case "Detected": return rows.map { width($0.detected) }.max()
         case "Subtitles": return rows.map { width(String($0.subtitleCount)) }.max()
         case "New Name":
-            // Conflicts show a warning symbol before the name.
+            // Needs Attention rows show a warning symbol and the reason.
             return rows.map { row in
-                let text = row.newName.isEmpty ? "Not matched yet" : row.newName
-                return width(text) + (list.conflicts[row.id] == nil ? 0 : 22)
+                if case .attention(let reason) = list.status(row.id) { return width(reason) + 22 }
+                return width(row.newName.isEmpty ? "Not matched yet" : row.newName)
             }.max()
         default: return nil
         }
     }
 
+    /// Ready rows show the Jellyfin name (full library path on hover); Needs Attention rows
+    /// show why.
     @ViewBuilder private func newName(_ row: Row) -> some View {
-        switch list.matches[row.id] {
-        case .matched(let match):
+        switch (list.status(row.id), list.matches[row.id]) {
+        case (.attention(let reason), let outcome):
+            let detail = if case .failed(let failure) = outcome { failure } else { row.newName }
+            Label(reason, systemImage: "exclamationmark.triangle.fill")
+                .symbolRenderingMode(.multicolor)
+                .help(detail)
+        case (_, .matched(let match)):
             let folder = match.isEpisode ? LibraryFolder.shows : .movies
-            let path = list.plannedPath(row.id) ?? match.path
-            if let conflict = list.conflicts[row.id] {
-                Label(row.newName, systemImage: "exclamationmark.triangle.fill")
-                    .symbolRenderingMode(.multicolor)
-                    .help(describe(conflict))
-            } else {
-                Text(row.newName).help("\(folder.rawValue)/\(path)")
-            }
-        case .notFound:
-            Text("No match found").foregroundStyle(.secondary)
-        case .unauthorized:
-            Text("Token rejected").foregroundStyle(.secondary)
-        case .failed(let reason):
-            Text("Lookup failed").foregroundStyle(.secondary).help(reason)
-        case nil:
+            Text(row.newName).help("\(folder.rawValue)/\(list.plannedPath(row.id) ?? match.path)")
+        default:
             Text(list.matching > 0 ? "Matching…" : "Not matched yet").foregroundStyle(.secondary)
-        }
-    }
-
-    private func isDuplicate(_ id: URL?) -> Bool {
-        guard let id, case .duplicate = list.conflicts[id] else { return false }
-        return true
-    }
-
-    private func describe(_ conflict: Collision) -> String {
-        switch conflict {
-        case .duplicate(let others):
-            let names = others.map(\.lastPathComponent).joined(separator: "\n")
-            return "Will not be applied. Also the new name of:\n\(names)"
-        case .inLibrary(let name):
-            return "Will not be applied. Already in the library as:\n\(name)"
         }
     }
 
@@ -229,13 +222,16 @@ struct MainView: View {
                 SettingsLink { Text("Open Settings…") }
                 Divider().frame(height: 12)
             }
-            Text("\(list.rows.count) to rename, \(list.unchanged.count) No change (hidden)")
+            let statuses = list.rows.map { list.status($0.id) }
+            Text("\(statuses.count { $0 == .ready }) ready")
                 .accessibilityIdentifier("summary")
-            if !list.conflicts.isEmpty {
-                Text("· \(list.conflicts.count) in conflict")
-                    .accessibilityIdentifier("conflicts")
+            let attention = statuses.count(where: \.needsAttention)
+            if attention > 0 {
+                Text("· \(attention) need attention")
+                    .accessibilityIdentifier("attention")
             }
-            if shown < list.rows.count {
+            Text("· \(list.unchanged.count) already in place")
+            if shown < statuses.count(where: { $0 != .setAside }) {
                 Text("· \(shown) shown")
             }
             if !selection.isEmpty {

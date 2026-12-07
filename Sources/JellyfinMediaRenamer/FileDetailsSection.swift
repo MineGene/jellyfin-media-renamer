@@ -1,20 +1,30 @@
 import RenamerCore
 import SwiftUI
 
-/// Inspector section with what the selected video holds, side by side with its duplicates.
+/// Inspector section with what the selected video holds, side by side with its duplicates:
+/// the kept copy has a checkmark and the deciding rule; Keep This Copy overrides.
 struct FileDetailsSection: View {
     let list: MediaList
     let id: URL
 
     var body: some View {
         let copies = list.copies(of: id)
+        let kept = list.kept(among: id)
         Section(copies.count > 1 ? "Compare Copies" : "File Details") {
+            if copies.count > 1, let kept {
+                LabeledContent("Kept", value: "\(kept.reason) (\(label(kept.url)))")
+                    .accessibilityIdentifier("keptReason")
+            }
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
                 if copies.count > 1 {
                     GridRow {
                         Text(verbatim: "")
                         ForEach(copies, id: \.self) { url in
-                            Text(label(url)).bold().help(url.path)
+                            if kept?.url == url {
+                                Label(label(url), systemImage: "checkmark").bold().help(url.path)
+                            } else {
+                                Text(label(url)).bold().help(url.path)
+                            }
                         }
                     }
                 }
@@ -26,11 +36,32 @@ struct FileDetailsSection: View {
                         }
                     }
                 }
+                if copies.count > 1 {
+                    GridRow {
+                        Text(verbatim: "")
+                        ForEach(copies, id: \.self) { url in
+                            // A better incoming copy waits for Replace even though it is the pick.
+                            if kept?.url != url || list.better[url] != nil {
+                                Button(keepTitle(url, copies)) { list.keep(url, among: copies) }
+                            }
+                        }
+                    }
+                }
             }
             .font(.callout)
             .textSelection(.enabled)
+            if list.canKeepBoth([id]) {
+                Button("Keep Both as Versions") { list.keepBoth([id]) }
+            }
         }
         .task(id: copies) { await list.loadDetails(copies) }
+    }
+
+    /// Keeping a listed copy over a library copy replaces the library copy when applied.
+    private func keepTitle(_ url: URL, _ copies: [URL]) -> String {
+        let listed = Set(list.rows.map(\.id))
+        return listed.contains(url) && !copies.allSatisfy(listed.contains)
+            ? "Replace" : "Keep This Copy"
     }
 
     private func label(_ url: URL) -> String {

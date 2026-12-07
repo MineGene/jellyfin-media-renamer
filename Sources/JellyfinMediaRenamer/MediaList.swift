@@ -13,12 +13,30 @@ final class MediaList {
     private(set) var matches: [URL: MatchOutcome] = [:]
     private(set) var matching = 0
     private(set) var tokenProblem: TokenProblem?
-    /// Rows that would land on a taken episode or movie; Apply skips them.
+    /// Rows that would land on a taken episode or movie; `status(_:)` says how each is settled.
     private(set) var conflicts: [URL: Collision] = [:]
     /// Version labels the project owner chose with Keep Both.
     private(set) var versions: [URL: String] = [:]
     /// File details for the inspector, read on demand; memory only.
     private(set) var details: [URL: MediaDetails] = [:]
+    /// Duplicates that lost: each set-aside copy and the copy kept instead. They leave the
+    /// table; Apply handles them per Settings > Duplicates.
+    private(set) var setAside: [URL: Kept] = [:]
+    /// Rows better than their library copy, with the deciding rule, until Replace or Keep Both.
+    private(set) var better: [URL: String] = [:]
+    /// Rows chosen to replace their library copy; Apply handles that copy like a set-aside one.
+    private(set) var replacing: Set<URL> = []
+    /// Settings > Duplicates; a change picks again, except copies the project owner chose.
+    var preferences = CopyPreferences() {
+        didSet {
+            guard preferences != oldValue else { return }
+            setAside = setAside.filter(\.value.chosen)
+            better.removeAll()
+            checkConflicts()
+        }
+    }
+    /// Activity Log lines.
+    @ObservationIgnored var note: @MainActor (String) -> Void = { _ in }
     private var movies: URL?
     private var shows: URL?
     private var conflictCheck = 0
@@ -36,9 +54,11 @@ final class MediaList {
 
     var isEmpty: Bool { rows.isEmpty && unchanged.isEmpty }
 
-    /// Rows whose current, detected or new name contains `query`; all rows when it is empty.
+    /// Rows in the table (set-aside duplicates leave it) whose current, detected or new name
+    /// contains `query`; all of them when it is empty.
     func rows(matching query: String) -> [Row] {
         let query = query.trimmingCharacters(in: .whitespaces)
+        let rows = rows.filter { setAside[$0.id] == nil }
         guard !query.isEmpty else { return rows }
         return rows.filter { row in
             [row.name, row.detected, row.newName].contains { $0.localizedStandardContains(query) }
@@ -75,6 +95,55 @@ final class MediaList {
 
     func remove(_ ids: Set<URL>) {
         rows.removeAll { ids.contains($0.id) }
+        setAside = setAside.filter { !ids.contains($0.key) && !ids.contains($0.value.url) }
+        replacing.subtract(ids)
+        checkConflicts()
+    }
+
+    /// Where a row goes in the table. Apply moves only `.ready` rows.
+    func status(_ id: URL) -> Status {
+        if setAside[id] != nil { return .setAside }
+        switch matches[id] {
+        case .notFound: return .attention("No match found")
+        case .unauthorized: return .attention("Token rejected")
+        case .failed: return .attention("Lookup failed")
+        case .matched, nil: break
+        }
+        switch conflicts[id] {
+        case .duplicate:
+            let compared = copies(of: id).allSatisfy { details[$0] != nil }
+            return .attention(compared ? "Copies can't be told apart" : "Comparing copies…")
+        case .inLibrary where !replacing.contains(id):
+            return .attention(better[id] == nil ? "Comparing copies…" : "Library copy is worse")
+        case .inLibrary, nil:
+            return .ready
+        }
+    }
+
+    /// The copy kept among `id`'s copies and why; nil while nothing is kept.
+    func kept(among id: URL) -> Kept? {
+        if let kept = setAside[id] { return kept }
+        if let loser = setAside.values.first(where: { $0.url == id }) {
+            return Kept(url: id, reason: loser.reason, chosen: loser.chosen)
+        }
+        if replacing.contains(id) { return Kept(url: id, reason: "Your choice", chosen: true) }
+        return better[id].map { Kept(url: id, reason: $0) }
+    }
+
+    /// Keeps `copy` instead of the other `copies`: listed ones are set aside, a library copy
+    /// is replaced.
+    func keep(_ copy: URL, among copies: [URL]) {
+        let listed = Set(rows.map(\.id))
+        for other in copies where other != copy && listed.contains(other) {
+            setAside[other] = Kept(url: copy, reason: "Your choice", chosen: true)
+            replacing.remove(other)
+        }
+        if listed.contains(copy) {
+            setAside[copy] = nil
+            better[copy] = nil
+            if copies.contains(where: { !listed.contains($0) }) { replacing.insert(copy) }
+        }
+        note("Kept \(copy.lastPathComponent) over its other copies (your choice)")
         checkConflicts()
     }
 
@@ -84,15 +153,10 @@ final class MediaList {
             guard let row = rows.first(where: { $0.id == id }), let label = row.item.parsed.quality
             else { continue }
             versions[id] = label
+            better[id] = nil
         }
         refreshNames()
         checkConflicts()
-    }
-
-    /// Keeps this row and takes the other listed duplicates off the list; no file is touched.
-    func keepOnly(_ id: URL) {
-        guard case .duplicate(let others) = conflicts[id] else { return }
-        remove(Set(others))
     }
 
     func canKeepBoth(_ ids: Set<URL>) -> Bool {
@@ -108,6 +172,9 @@ final class MediaList {
         conflicts.removeAll()
         versions.removeAll()
         details.removeAll()
+        setAside.removeAll()
+        better.removeAll()
+        replacing.removeAll()
         matching = 0
         generation += 1
     }
@@ -155,20 +222,26 @@ final class MediaList {
         }
     }
 
-    /// The video and the files it clashes with: listed duplicates or the copy in the library.
+    /// The kept copy first, then the copies set aside for it, then what it still clashes with:
+    /// listed duplicates or the copy in the library.
     func copies(of id: URL) -> [URL] {
-        switch conflicts[id] {
-        case .duplicate(let others):
-            return [id] + others
-        case .inLibrary(let name):
-            guard case .matched(let match) = matches[id], let path = plannedPath(id),
-                let root = match.isEpisode ? shows : movies
-            else { return [id] }
-            let folder = (path as NSString).deletingLastPathComponent
-            return [id, root.appending(path: folder).appending(path: name)]
-        case nil:
-            return [id]
+        let kept = setAside[id]?.url ?? id
+        let losers = setAside.filter { $0.value.url == kept }.keys
+        var copies = [kept] + losers.sorted { $0.path < $1.path }
+        switch conflicts[kept] {
+        case .duplicate(let others): copies += others
+        case .inLibrary(let name): copies += libraryCopy(kept, name: name).map { [$0] } ?? []
+        case nil: break
         }
+        return copies.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    private func libraryCopy(_ id: URL, name: String) -> URL? {
+        guard case .matched(let match) = matches[id], let path = plannedPath(id),
+            let root = match.isEpisode ? shows : movies
+        else { return nil }
+        let folder = (path as NSString).deletingLastPathComponent
+        return root.appending(path: folder).appending(path: name)
     }
 
     /// Reads details of files not read yet, with their subtitle sidecars.
@@ -251,7 +324,8 @@ final class MediaList {
     /// Looks for taken targets off the main thread; only the latest check is kept.
     private func checkConflicts() {
         let moves = rows.compactMap { row -> PlannedMove? in
-            guard case .matched(let match) = matches[row.id], let path = plannedPath(row.id)
+            guard setAside[row.id] == nil, case .matched(let match) = matches[row.id],
+                let path = plannedPath(row.id)
             else { return nil }
             return PlannedMove(source: row.id, path: path, isEpisode: match.isEpisode)
         }
@@ -270,7 +344,61 @@ final class MediaList {
             }.value
             if check == conflictCheck {
                 conflicts = found
+                await resolve(check)
             }
+        }
+    }
+
+    /// Picks the best copy of each clash once the copies' details are read. Listed losers and
+    /// incoming copies no better than the library one are set aside; a better incoming copy
+    /// waits for Replace or Keep Both.
+    private func resolve(_ check: Int) async {
+        let open = conflicts.keys.filter { better[$0] == nil && !replacing.contains($0) }
+        await loadDetails(open.flatMap(copies(of:)))
+        guard check == conflictCheck else { return }
+        var done = Set<URL>()
+        var changed = false
+        for id in open.sorted(by: { $0.path < $1.path }) where !done.contains(id) {
+            let library = if case .inLibrary = conflicts[id] { true } else { false }
+            // Copies the project owner set aside stay aside; an incoming copy only meets the
+            // library copy.
+            var copies = self.copies(of: id).filter { setAside[$0]?.chosen != true }
+            if library, let last = copies.last { copies = [id, last] }
+            done.formUnion(copies)
+            let all = copies.compactMap { details[$0] }
+            guard copies.count > 1, all.count == copies.count else { continue }
+            guard let pick = BestCopy.pick(all, preferences) else {
+                if library {
+                    changed = markSetAside(id, for: copies[1], "Not better") || changed
+                }
+                continue
+            }
+            let kept = copies[pick.index]
+            let reason = Self.describe(pick.reason)
+            if library && kept == id {
+                better[id] = reason
+                continue
+            }
+            for copy in copies where copy != kept {
+                changed = markSetAside(copy, for: kept, reason) || changed
+            }
+        }
+        if changed { checkConflicts() }
+    }
+
+    private func markSetAside(_ copy: URL, for kept: URL, _ reason: String) -> Bool {
+        guard setAside[copy]?.url != kept, rows.contains(where: { $0.id == copy }) else {
+            return false
+        }
+        setAside[copy] = Kept(url: kept, reason: reason)
+        note("Set aside \(copy.lastPathComponent): kept \(kept.lastPathComponent) (\(reason))")
+        return true
+    }
+
+    private static func describe(_ reason: BestCopy.Reason) -> String {
+        switch reason {
+        case .deviceLimits: "Fits device limits"
+        case .rule(let rule): rule.title
         }
     }
 
@@ -305,6 +433,22 @@ struct Row: Identifiable {
     var name: String { item.name }
     var detected: String { item.detected }
     var subtitleCount: Int { item.subtitleCount }
+}
+
+/// A duplicate's kept copy and why: the first rule that told the copies apart, or the project
+/// owner's choice.
+struct Kept: Equatable {
+    var url: URL
+    var reason: String
+    var chosen = false
+}
+
+enum Status: Equatable {
+    case ready
+    case setAside
+    case attention(String)
+
+    var needsAttention: Bool { if case .attention = self { true } else { false } }
 }
 
 /// Rows of one show or movie, fixed together in the inspector.

@@ -8,7 +8,8 @@ import Testing
 @MainActor
 struct MediaListTests {
     @Test func sortsAndSearches() async throws {
-        let (list, _) = try await loaded()
+        let (list, _) = try await loaded(Self.equal)
+        let matrix = id(list, Self.matrix)
         #expect(list.rows.map(\.newName).allSatisfy { !$0.isEmpty })
         list.sortOrder = [KeyPathComparator(\Row.newName, comparator: .localizedStandard)]
         #expect(list.rows.first?.newName == "Doctor Who (2005) S01E01 Rose.mkv")
@@ -16,34 +17,59 @@ struct MediaListTests {
             KeyPathComparator(\Row.newName, comparator: .localizedStandard, order: .reverse)
         ]
         #expect(list.rows.first?.name == "The.Matrix.1999.1080p.mkv")
-        #expect(list.rows(matching: " matrix ").map(\.name) == ["The.Matrix.1999.1080p.mkv"])
         #expect(list.rows(matching: "S01E02").count == 2)
         #expect(list.rows(matching: "Rose").count == 1)
-        #expect(list.rows(matching: "").count == 4)
+        // The movie is no better than its library copy, so it leaves the table.
+        try await settle { list.setAside[matrix] != nil }
+        #expect(list.rows(matching: " matrix ").isEmpty)
+        #expect(list.rows(matching: "").count == 3)
     }
 
-    @Test func flagsCollisionsAndKeepsOne() async throws {
+    @Test func autoResolvesDuplicates() async throws {
         let (list, _) = try await loaded()
-        let ids = Dictionary(uniqueKeysWithValues: list.rows.map { ($0.name, $0.id) })
-        let matrix = try #require(ids["The.Matrix.1999.1080p.mkv"])
-        let plain = try #require(ids["Doctor Who (2005) S01E02.mkv"])
-        let hd = try #require(ids["doctor.who.2005.s01e02.1080p.mkv"])
-        #expect(list.conflicts[matrix] == .inLibrary("The Matrix (1999) [tmdbid-603].mkv"))
-        #expect(list.conflicts[plain] == .duplicate([hd]))
-        #expect(list.conflicts[hd] == .duplicate([plain]))
+        let (plain, hd, matrix) = (id(list, Self.plain), id(list, Self.hd), id(list, Self.matrix))
+        try await settle {
+            list.setAside[plain] != nil && list.better[matrix] != nil && list.status(hd) == .ready
+        }
+        #expect(list.setAside[plain] == Kept(url: hd, reason: "Larger file"))
+        #expect(list.status(plain) == .setAside)
+        #expect(list.status(hd) == .ready)
+        #expect(list.copies(of: plain) == [hd, plain])
+        #expect(list.kept(among: plain)?.url == hd)
+        #expect(list.status(matrix) == .attention("Library copy is worse"))
+        // Replace: the incoming copy goes ahead; Apply handles the library copy.
+        list.keep(matrix, among: list.copies(of: matrix))
+        #expect(list.status(matrix) == .ready)
+        #expect(list.replacing == [matrix])
+        // Keep This Copy overrides the pick and survives a settings change.
+        list.keep(plain, among: list.copies(of: hd))
+        list.preferences.maxHeight = 720
+        try await settle { list.status(plain) == .ready }
+        #expect(list.setAside[hd] == Kept(url: plain, reason: "Your choice", chosen: true))
+    }
+
+    @Test func equalCopiesNeedAttention() async throws {
+        let (list, _) = try await loaded(Self.equal)
+        let (plain, hd, matrix) = (id(list, Self.plain), id(list, Self.hd), id(list, Self.matrix))
+        try await settle { list.status(plain) == .attention("Copies can't be told apart") }
+        #expect(list.status(hd) == .attention("Copies can't be told apart"))
+        // A copy no better than the library one is set aside.
+        try await settle { list.setAside[matrix]?.reason == "Not better" }
         #expect(!list.canKeepBoth([plain]))
         #expect(list.canKeepBoth([hd]))
-        list.keepOnly(plain)
-        try await settle { list.conflicts.count == 1 }
-        #expect(list.rows.count == 3)
-        #expect(list.conflicts[plain] == nil)
+        list.keepBoth([hd])
+        #expect(list.plannedPath(hd)?.hasSuffix("World - 1080p.mkv") == true)
+        // Unlabelled copies still clash with a labelled one, so only the 1080p copy is ready.
+        try await settle { list.status(hd) == .ready }
     }
 
-    @Test func keepBothAddsVersion() async throws {
+    @Test func turningOffTheDecidingRuleAsks() async throws {
         let (list, _) = try await loaded()
-        let hd = try #require(list.rows.first { $0.name == "doctor.who.2005.s01e02.1080p.mkv" })
-        list.keepBoth([hd.id])
-        #expect(list.plannedPath(hd.id)?.hasSuffix("World - 1080p.mkv") == true)
+        let (plain, matrix) = (id(list, Self.plain), id(list, Self.matrix))
+        try await settle { list.setAside[plain] != nil && list.better[matrix] != nil }
+        list.preferences.rules[CopyRule.allCases.count - 1].enabled = false
+        try await settle { list.status(plain) == .attention("Copies can't be told apart") }
+        try await settle { list.setAside[matrix] != nil }
     }
 
     @Test func repointsWholeShow() async throws {
@@ -62,13 +88,11 @@ struct MediaListTests {
     }
 
     @Test func comparesCopies() async throws {
-        let (list, _) = try await loaded()
-        let ids = Dictionary(uniqueKeysWithValues: list.rows.map { ($0.name, $0.id) })
-        let plain = try #require(ids["Doctor Who (2005) S01E02.mkv"])
-        let hd = try #require(ids["doctor.who.2005.s01e02.1080p.mkv"])
-        let matrix = try #require(ids["The.Matrix.1999.1080p.mkv"])
+        let (list, _) = try await loaded(Self.equal)
+        let (plain, hd, matrix) = (id(list, Self.plain), id(list, Self.hd), id(list, Self.matrix))
+        try await settle { list.setAside[matrix] != nil }
         #expect(list.copies(of: plain) == [plain, hd])
-        let library = try #require(list.copies(of: matrix).last)
+        let library = try #require(list.copies(of: matrix).first)
         #expect(library.lastPathComponent == "The Matrix (1999) [tmdbid-603].mkv")
         #expect(FileManager.default.fileExists(atPath: library.path))
         await list.loadDetails([matrix, library])
@@ -94,11 +118,22 @@ struct MediaListTests {
                 == "\(english), \(english) (Forced), Unknown")
     }
 
-    static let files = [
-        "Doctor.Who.2005.S01E01.720p.mkv", "Doctor Who (2005) S01E02.mkv",
-        "doctor.who.2005.s01e02.1080p.mkv", "The.Matrix.1999.1080p.mkv",
+    static let plain = "Doctor Who (2005) S01E02.mkv"
+    static let hd = "doctor.who.2005.s01e02.1080p.mkv"
+    static let matrix = "The.Matrix.1999.1080p.mkv"
+
+    /// Empty files: copies can't be told apart.
+    static let equal = [
+        "Doctor.Who.2005.S01E01.720p.mkv", plain, hd, matrix,
         "Movies/The Matrix (1999) [tmdbid-603]/The Matrix (1999) [tmdbid-603].mkv",
     ]
+
+    /// The 1080p episode and the downloaded movie are larger than their other copies.
+    static let files = equal.map { [hd, matrix].contains($0) ? "\($0)|2000" : $0 }
+
+    private func id(_ list: MediaList, _ name: String) -> URL {
+        list.rows.first { $0.name == name }!.id
+    }
 
     /// The recorded TMDB responses of the core tests, by request path.
     static func tmdb() throws -> [String: Data] {
@@ -111,12 +146,16 @@ struct MediaListTests {
         return try names.mapValues { try Data(contentsOf: folder.appending(path: "\($0).json")) }
     }
 
-    /// A list with `files` dropped in, matched and checked for conflicts.
-    private func loaded() async throws -> (MediaList, Fixture) {
-        let fixture = try Fixture(files: Self.files, tmdb: Self.tmdb())
+    /// A list with `files` dropped in and matched.
+    private func loaded(
+        _ files: [String] = MediaListTests.files
+    ) async throws -> (MediaList, Fixture) {
+        let fixture = try Fixture(files: files, tmdb: Self.tmdb())
         let list = MediaList(client: fixture.client)
         list.add([fixture.downloads], movies: fixture.movies, shows: fixture.shows) { _ in }
-        try await settle { list.matching == 0 && list.rows.count == 4 && list.conflicts.count == 3 }
+        try await settle {
+            list.matching == 0 && list.rows.count == 4 && !list.rows.contains { $0.newName.isEmpty }
+        }
         return (list, fixture)
     }
 

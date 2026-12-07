@@ -6,6 +6,8 @@ import RenamerCore
 enum LibraryFolder: String, CaseIterable, Identifiable {
     case movies = "Movies"
     case shows = "Shows"
+    /// Where losing duplicates go when Settings > Duplicates says Move to Folder.
+    case duplicates = "Duplicates"
 
     var id: Self { self }
     var bookmarkKey: String { "\(rawValue.lowercased())Bookmark" }
