@@ -120,7 +120,7 @@ struct MainView: View {
         .tableStyle(.bordered(alternatesRowBackgrounds: true))
         .contextMenu(forSelectionType: Row.ID.self) { ids in
             Button("Fix Match…") { fix(ids) }
-            .disabled(ids.isEmpty)
+                .disabled(ids.isEmpty)
             Divider()
             Button("Keep Both as Versions") { list.keepBoth(ids) }
                 .disabled(!list.canKeepBoth(ids))
