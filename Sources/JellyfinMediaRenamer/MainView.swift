@@ -33,6 +33,9 @@ struct MainView: View {
                 if case .success(let urls) = $0 { add(urls) }
             }
             .toolbar { toolbar }
+            .onReceive(NotificationCenter.default.publisher(for: .tmdbTokenChanged)) { _ in
+                list.tokenChanged(movies: spike.folders[.movies], shows: spike.folders[.shows])
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -80,8 +83,8 @@ struct MainView: View {
                     .help(item.subtitles.map(\.lastPathComponent).joined(separator: "\n"))
             }
             .width(min: 60, ideal: 70, max: 90)
-            TableColumn("New Name") { _ in
-                Text("Not matched yet").foregroundStyle(.secondary)
+            TableColumn("New Name") { item in
+                newName(item)
             }
         }
         .onDeleteCommand {
@@ -90,14 +93,42 @@ struct MainView: View {
         }
     }
 
+    @ViewBuilder private func newName(_ item: MediaItem) -> some View {
+        switch list.matches[item.id] {
+        case .matched(let match):
+            let folder = match.isEpisode ? LibraryFolder.shows : .movies
+            Text((match.path as NSString).lastPathComponent)
+                .help("\(folder.rawValue)/\(match.path)")
+        case .notFound:
+            Text("No match found").foregroundStyle(.secondary)
+        case .unauthorized:
+            Text("Token rejected").foregroundStyle(.secondary)
+        case .failed(let reason):
+            Text("Lookup failed").foregroundStyle(.secondary).help(reason)
+        case nil:
+            Text(list.matching > 0 ? "Matching…" : "Not matched yet").foregroundStyle(.secondary)
+        }
+    }
+
     private var statusBar: some View {
         HStack {
+            if let problem = list.tokenProblem {
+                Label(
+                    problem == .missing
+                        ? "Add your TMDB token in Settings to match files."
+                        : "TMDB rejected the token. Check it in Settings.",
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .foregroundStyle(.primary)
+                SettingsLink { Text("Open Settings…") }
+                Divider().frame(height: 12)
+            }
             Text("\(list.rows.count) to rename, \(list.unchanged.count) No change (hidden)")
             if !selection.isEmpty {
                 Text("· \(selection.count) selected")
             }
             Spacer()
-            if list.scanning > 0 {
+            if list.scanning > 0 || list.matching > 0 {
                 ProgressView().controlSize(.small)
             }
         }

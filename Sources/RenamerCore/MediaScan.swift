@@ -96,7 +96,7 @@ public enum MediaScan {
         }
     }
 
-    static func relativePath(_ url: URL, under root: URL?) -> String? {
+    public static func relativePath(_ url: URL, under root: URL?) -> String? {
         guard let root else { return nil }
         var base = root.standardizedFileURL.path(percentEncoded: false)
         if !base.hasSuffix("/") { base += "/" }
