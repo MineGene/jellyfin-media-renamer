@@ -4,6 +4,7 @@ Newest first.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-07 | About: the system About panel from the app menu, with TMDB attribution as its credits; no TMDB logo asset | HIG The menu bar (https://developer.apple.com/design/human-interface-guidelines/the-menu-bar): About is the first app-menu item, showing copyright and version; UX.md's Help placement corrected |
 | 2026-12-07 | Apply moves Ready rows (all, or the selected ones) with their subtitles, no confirmation; prominent toolbar button and File > Apply (⌘Return); failures go to Needs Attention with the system's reason; set-aside copies follow Settings > Duplicates when their kept copy moves (Apply All also handles those kept by the library) | docs/UX.md §7; HIG https://developer.apple.com/design/human-interface-guidelines/toolbars ("prominent style for key actions… on the trailing side", "every toolbar item available as a command in the menu bar") |
 | 2026-12-07 | One undo step per Apply ("Undo Apply N Files", redo too): files move back, trashed ones come out of the Trash, empty folders the app made are removed; files moved or replaced since are skipped and listed in the Activity Log; restored rows are selected | docs/UX.md §8; HIG https://developer.apple.com/design/human-interface-guidelines/undo-and-redo ("describe the result", "show the results of an undo", "let people undo multiple times") |
 | 2026-12-07 | Single dropped files: if the sandbox can't list their folder, Apply opens one Open panel at that folder (Allow) so sibling subtitles move too; Cancel moves the videos only. Replaces the sandbox spike and its related-items fallback | Project owner's decision 2026-12-06; related items only reach `Film.srt`, not `Film.en.srt` |
@@ -46,8 +47,7 @@ Newest first.
 | 2026-12-06 | TMDB language en-AU | Matches the project owner's Jellyfin language |
 | 2026-12-06 | Separate Movies and Shows library folders chosen in Settings | Project owner's request |
 | 2026-12-06 | App Sandbox on, ad-hoc signed, launched after xattr | No developer key |
-| 2026-12-06 | Subtitles move and rename with their video | Project owner's request |
-| 2026-12-06 | Backlog in ROADMAP.md, no GitHub issues | Only Claude uses GitHub |
+| 2026-12-06 | Subtitles move and rename with their video; backlog in ROADMAP.md, no GitHub issues | Project owner's request; only Claude uses GitHub |
 | 2026-12-07 | CI runs on pull requests only; push to main just bundles and releases | Main only gets squash merges of green PRs, so re-testing wasted runner minutes |
 | 2026-12-07 | Main window: sortable New Name, full-width table, toolbar search; auto-load folders added to the roadmap | Project owner's feedback on real data |
 | 2026-12-07 | tmdbid tag on movie names and show folders only, not on episode files | Jellyfin convention |

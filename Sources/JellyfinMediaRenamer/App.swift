@@ -17,7 +17,10 @@ struct JellyfinMediaRenamerApp: App {
                 .environment(library)
         }
         .defaultSize(width: 900, height: 600)
-        .commands { ApplyCommands() }
+        .commands {
+            AboutCommand()
+            ApplyCommands()
+        }
 
         Window("Activity Log", id: "log") {
             LogView()
@@ -30,6 +33,35 @@ struct JellyfinMediaRenamerApp: App {
             SettingsPanes()
                 .environment(library)
         }
+    }
+}
+
+/// App menu > About: the system About panel (name, version, copyright) plus TMDB attribution.
+struct AboutCommand: Commands {
+    var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About Jellyfin Media Renamer") {
+                NSApplication.shared.orderFrontStandardAboutPanel(options: [.credits: Self.credits])
+            }
+            .accessibilityIdentifier("about")
+        }
+    }
+
+    static var credits: NSAttributedString {
+        let text = NSMutableAttributedString(
+            string:
+                "This product uses the TMDB API but is not endorsed or certified by TMDB.\n"
+                + "themoviedb.org",
+            attributes: [
+                .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+                .foregroundColor: NSColor.labelColor,
+            ])
+        let link = (text.string as NSString).range(of: "themoviedb.org")
+        text.addAttribute(.link, value: URL(string: "https://www.themoviedb.org")!, range: link)
+        let centred = NSMutableParagraphStyle()
+        centred.alignment = .center
+        text.addAttribute(.paragraphStyle, value: centred, range: NSRange(location: 0, length: text.length))
+        return text
     }
 }
 
