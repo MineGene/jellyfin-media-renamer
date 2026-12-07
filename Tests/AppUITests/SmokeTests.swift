@@ -61,7 +61,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(listed.waitForExistence(timeout: 5), inspector.debugDescription)
         let sizes = inspector.staticTexts.matching(
             NSPredicate(format: "value == %@ OR label == %@", "Zero KB", "Zero KB"))
-        XCTAssertTrue(sizes.element(boundBy: 1).waitForExistence(timeout: 5))
+        XCTAssertTrue(sizes.element(boundBy: 1).waitForExistence(timeout: 5), inspector.debugDescription)
         snap(app, "Duplicates compared in the inspector")
     }
 
