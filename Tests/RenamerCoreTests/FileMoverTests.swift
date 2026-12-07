@@ -41,7 +41,8 @@ struct FileMoverTests {
         #expect(!exists("Downloads/Show.S01E01.mkv"))
         #expect(mover.createdFolders.count == 2)
 
-        try mover.undo()
+        let skipped = mover.undo()
+        #expect(skipped.isEmpty)
         #expect(exists("Downloads/Show.S01E01.mkv"))
         #expect(exists("Downloads/Show.S01E01.en.srt"))
         #expect(!exists("Library/Show (2026)"))
@@ -66,9 +67,35 @@ struct FileMoverTests {
         var mover = FileMover()
         try mover.move(FileMove(source: video, destination: target))
         _ = try touch("out/Film (2026)/other.txt")
-        try mover.undo()
+        let skipped = mover.undo()
+        #expect(skipped.isEmpty)
         #expect(exists("in/Film.mkv"))
         #expect(exists("out/Film (2026)/other.txt"))
+    }
+
+    @Test func undoSkipsFilesChangedSince() throws {
+        let moved = try touch("in/A.mkv")
+        let gone = try touch("in/B.mkv")
+        var mover = FileMover()
+        let a = FileMove(source: moved, destination: root.appending(path: "out/A.mkv"))
+        let b = FileMove(source: gone, destination: root.appending(path: "out/B.mkv"))
+        try mover.move(a)
+        try mover.move(b)
+        try FileManager.default.removeItem(at: b.destination)
+        _ = try touch("in/A.mkv")
+        let skipped = mover.undo()
+        #expect(skipped == [b, a])
+        #expect(exists("out/A.mkv"))
+    }
+
+    @Test func trashIsUndone() throws {
+        let file = try touch("in/Old.mkv")
+        var mover = FileMover()
+        try mover.trash(file)
+        #expect(!exists("in/Old.mkv"))
+        let skipped = mover.undo()
+        #expect(skipped.isEmpty)
+        #expect(exists("in/Old.mkv"))
     }
 
     @Test func findsSidecarsBySharedBaseName() {

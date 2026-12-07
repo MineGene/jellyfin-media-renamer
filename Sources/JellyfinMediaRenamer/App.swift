@@ -4,7 +4,7 @@ import SwiftUI
 
 @main
 struct JellyfinMediaRenamerApp: App {
-    @State private var spike = SandboxSpike()
+    @State private var library = Library()
 
     init() {
         // Poster thumbnails are cached in memory only: no disk caches (CLAUDE.md scope).
@@ -14,22 +14,46 @@ struct JellyfinMediaRenamerApp: App {
     var body: some Scene {
         Window("Jellyfin Media Renamer", id: "main") {
             MainView()
-                .environment(spike)
+                .environment(library)
         }
         .defaultSize(width: 900, height: 600)
+        .commands { ApplyCommands() }
 
         Window("Activity Log", id: "log") {
             LogView()
-                .environment(spike)
+                .environment(library)
         }
         .defaultSize(width: 640, height: 400)
         .keyboardShortcut("l", modifiers: [.command, .option])
 
         Settings {
             SettingsPanes()
-                .environment(spike)
+                .environment(library)
         }
     }
+}
+
+/// File > Apply All / Apply Selected (⌘Return), for the main window's Apply button.
+struct ApplyCommands: Commands {
+    @FocusedValue(\.apply) private var apply
+
+    var body: some Commands {
+        CommandGroup(after: .saveItem) {
+            Button(apply?.title ?? "Apply All") { apply?.perform() }
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(apply?.enabled != true)
+        }
+    }
+}
+
+struct ApplyAction {
+    var title: String
+    var enabled: Bool
+    var perform: @MainActor () -> Void
+}
+
+extension FocusedValues {
+    @Entry var apply: ApplyAction?
 }
 
 /// Settings panes in a toolbar; opens on the pane used last.
@@ -52,7 +76,7 @@ struct SettingsPanes: View {
 
 /// Settings > General: the library folders.
 struct SettingsView: View {
-    @Environment(SandboxSpike.self) private var spike
+    @Environment(Library.self) private var library
     @State private var choosing = LibraryFolder.movies
     @State private var showingPicker = false
 
@@ -62,7 +86,7 @@ struct SettingsView: View {
                 ForEach([LibraryFolder.movies, .shows]) { folder in
                     LabeledContent(folder.rawValue) {
                         HStack {
-                            if let url = spike.folders[folder] {
+                            if let url = library.folders[folder] {
                                 Label(url.lastPathComponent, systemImage: "folder")
                                     .help(url.path)
                             } else {
@@ -87,7 +111,7 @@ struct SettingsView: View {
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .fileImporter(isPresented: $showingPicker, allowedContentTypes: [.folder]) {
-            if case .success(let url) = $0 { spike.set(choosing, to: url) }
+            if case .success(let url) = $0 { library.set(choosing, to: url) }
         }
     }
 }
@@ -172,14 +196,14 @@ extension Notification.Name {
 
 /// Window > Activity Log: what the app did this session.
 struct LogView: View {
-    @Environment(SandboxSpike.self) private var spike
+    @Environment(Library.self) private var library
 
     var body: some View {
-        if spike.log.isEmpty {
+        if library.log.isEmpty {
             ContentUnavailableView("No Activity", systemImage: "list.bullet.rectangle")
         } else {
             ScrollView {
-                Text(spike.log.joined(separator: "\n"))
+                Text(library.log.joined(separator: "\n"))
                     .font(.body.monospaced())
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -71,6 +71,24 @@ final class SmokeTests: XCTestCase {
         snap(app, "Replace chosen")
     }
 
+    @MainActor func testApplyAndUndo() throws {
+        let app = try launch()
+        let table = app.outlines["mediaTable"]
+        XCTAssertTrue(text(app, "· 3 need attention").waitForExistence(timeout: 5))
+        let rose = text(table, "Doctor Who (2005) S01E01 Rose.mkv")
+        app.toolbars.buttons["Apply All"].click()
+        XCTAssertTrue(text(app, "Moved 1 file").waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(rose.waitForNonExistence(timeout: 5))
+        snap(app, "Applied")
+        let edit = app.menuBars.menuBarItems["Edit"]
+        edit.click()
+        // The item reads plain "Undo" here; its "Apply 1 File" name is checked by hand.
+        edit.menuItems["undo:"].click()
+        XCTAssertTrue(rose.waitForExistence(timeout: 5), "Undo did not bring the row back")
+        XCTAssertTrue(text(app, "Moved 1 back").exists)
+        snap(app, "Undone")
+    }
+
     @MainActor func testDuplicatesSettings() throws {
         let app = try launch()
         app.typeKey(",", modifierFlags: .command)

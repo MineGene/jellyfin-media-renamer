@@ -11,8 +11,14 @@ public struct FileMove: Equatable, Sendable {
     }
 }
 
-public enum FileMoveError: Error, Equatable {
+public enum FileMoveError: LocalizedError, Equatable {
     case destinationExists(URL)
+
+    public var errorDescription: String? {
+        switch self {
+        case .destinationExists(let url): "“\(url.lastPathComponent)” already exists there."
+        }
+    }
 }
 
 /// Moves files, creating missing folders, never overwriting, and can put everything back.
@@ -35,18 +41,33 @@ public struct FileMover {
         applied.append(item)
     }
 
+    /// Moves `url` to the Trash; undo puts it back.
+    public mutating func trash(_ url: URL) throws {
+        var trashed: NSURL?
+        try FileManager.default.trashItem(at: url, resultingItemURL: &trashed)
+        if let trashed { applied.append(FileMove(source: url, destination: trashed as URL)) }
+    }
+
     /// Moves files back newest first, then removes folders this mover created if they are empty.
-    /// Stops at the first failure; what is left can be retried.
-    public mutating func undo(using moveItem: MoveItem = defaultMove) throws {
-        while let last = applied.last {
-            if exists(last.source) { throw FileMoveError.destinationExists(last.source) }
-            try moveItem(last.destination, last.source)
-            applied.removeLast()
+    /// Files moved away since, or whose old place is taken, are skipped and returned.
+    public mutating func undo(using moveItem: MoveItem = defaultMove) -> [FileMove] {
+        var skipped: [FileMove] = []
+        for item in applied.reversed() {
+            do {
+                guard exists(item.destination), !exists(item.source) else {
+                    throw FileMoveError.destinationExists(item.source)
+                }
+                try moveItem(item.destination, item.source)
+            } catch {
+                skipped.append(item)
+            }
         }
+        applied.removeAll()
         for folder in createdFolders.reversed() where isEmpty(folder) {
-            try FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: folder)
         }
         createdFolders.removeAll()
+        return skipped
     }
 
     private mutating func createFolders(_ folder: URL) throws {
