@@ -4,6 +4,10 @@ Newest first.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-07 | File details for the inspector read locally with AVFoundation | No extra network use; helps pick the right duplicate |
+| 2026-12-07 | Auto-resolve only marks copies; default rules resolution > HDR > HEVC/AV1 > bitrate > audio channels > subtitles > size, reorderable and toggleable in Settings > Duplicates with device limits | One rule set for bulk duplicates; older playback devices may need different picks |
+| 2026-12-07 | Losing copies: Leave in place (default), Move to a chosen Duplicates folder, or Move to Trash (FileManager.trashItem, undoable); never permanent delete | Delete can't be undone and one wrong rule could lose a good copy; default leaves leftovers for manual handling |
+| 2026-12-07 | Apply and Auto-resolve show a preview sheet; nothing changes until Apply in it | Bulk actions must be reviewed first |
 | 2026-12-07 | A collision is the same episode (season, episode, part) or movie (part) in the same library folder, whatever the title or extension, either twice in the list or already on disk; flagged rows show a warning and Apply skips them | Never overwrite, and never two copies of one episode by accident |
 | 2026-12-07 | Keep Both adds the file's resolution as a Jellyfin version (` - 1080p`); without one, or with the same one, the project owner keeps one (Keep This One takes the others off the list, files untouched) or renames by hand | No invented labels; nothing is deleted |
 | 2026-12-07 | Matching ranks TMDB results by exact title (or original title), then same year (±1 counts half), else TMDB order; the next 9 are kept as alternatives | Simple and predictable; Fix matches picks from the alternatives |
