@@ -102,6 +102,58 @@ struct MediaListTests {
         #expect(list.details.isEmpty)
     }
 
+    @Test func applyThenUndoRestoresTree() async throws {
+        let (list, fixture) = try await loaded(Self.files + ["Doctor.Who.2005.S01E01.720p.en.srt"])
+        let (plain, hd, matrix) = (id(list, Self.plain), id(list, Self.hd), id(list, Self.matrix))
+        let rose = id(list, "Doctor.Who.2005.S01E01.720p.mkv")
+        list.preferences.losers = .moveToFolder
+        try await settle { list.setAside[plain] != nil && list.better[matrix] != nil }
+        let duplicates = fixture.root.appending(path: "Duplicates")
+        try FileManager.default.createDirectory(at: duplicates, withIntermediateDirectories: true)
+        let before = tree(fixture.root)
+        let target = fixture.shows.appending(path: try #require(list.plannedPath(rose)))
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        undo.beginUndoGrouping()
+        list.apply(nil, duplicates: duplicates, undoManager: undo)
+        undo.endUndoGrouping()
+        #expect(list.result == "Moved 2 files")
+        #expect(FileManager.default.fileExists(atPath: target.path))
+        let subtitle = target.deletingPathExtension().appendingPathExtension("en.srt")
+        #expect(FileManager.default.fileExists(atPath: subtitle.path))
+        #expect(FileManager.default.fileExists(atPath: duplicates.appending(path: Self.plain).path))
+        #expect(list.rows.map(\.id) == [matrix])
+        #expect(undo.undoActionName == "Apply 2 Files")
+
+        undo.undo()
+        #expect(tree(fixture.root) == before)
+        #expect(list.restored == [rose, hd])
+        #expect(list.status(plain) == .setAside)
+        #expect(undo.redoActionName == "Apply 2 Files")
+
+        undo.redo()
+        #expect(FileManager.default.fileExists(atPath: target.path))
+        #expect(list.rows.map(\.id) == [matrix])
+    }
+
+    @Test func failedMoveNeedsAttention() async throws {
+        let (list, fixture) = try await loaded()
+        let rose = id(list, "Doctor.Who.2005.S01E01.720p.mkv")
+        let target = fixture.shows.appending(path: try #require(list.plannedPath(rose)))
+        try FileManager.default.createDirectory(
+            at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: target)
+        list.apply([rose], duplicates: nil, undoManager: nil)
+        #expect(list.status(rose) == .attention("Couldn't move"))
+        #expect(list.failures[rose]?.contains("already exists") == true)
+        #expect(list.result == "Moved 0 files")
+    }
+
+    /// Every file and folder under `root`, relative and sorted.
+    private func tree(_ root: URL) -> [String] {
+        (FileManager.default.subpaths(atPath: root.path) ?? []).sorted()
+    }
+
     @Test func describesTracks() {
         var details = MediaDetails()
         details.audio = [

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Settings > Duplicates: how the best copy is picked and what happens to the others.
 struct DuplicatesSettings: View {
-    @Environment(SandboxSpike.self) private var spike
+    @Environment(Library.self) private var library
     @AppStorage(CopyPreferences.key) private var saved = Data()
     @State private var choosingFolder = false
 
@@ -46,7 +46,7 @@ struct DuplicatesSettings: View {
                 if preferences.wrappedValue.losers == .moveToFolder {
                     LabeledContent("Folder") {
                         HStack {
-                            Text(spike.folders[.duplicates]?.lastPathComponent ?? "Not set")
+                            Text(library.folders[.duplicates]?.lastPathComponent ?? "Not set")
                                 .foregroundStyle(.secondary)
                             Button("Choose…") { choosingFolder = true }
                         }
@@ -61,7 +61,7 @@ struct DuplicatesSettings: View {
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) {
-            if case .success(let url) = $0 { spike.set(.duplicates, to: url) }
+            if case .success(let url) = $0 { library.set(.duplicates, to: url) }
         }
     }
 }

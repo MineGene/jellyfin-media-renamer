@@ -26,6 +26,12 @@ final class MediaList {
     private(set) var better: [URL: String] = [:]
     /// Rows chosen to replace their library copy; Apply handles that copy like a set-aside one.
     private(set) var replacing: Set<URL> = []
+    /// Why Apply couldn't move a row, until it is applied again.
+    private(set) var failures: [URL: String] = [:]
+    /// Rows Undo just put back, for the table to select.
+    private(set) var restored: Set<URL> = []
+    /// What the last Apply or Undo did, for the bottom bar.
+    private(set) var result: String?
     /// Settings > Duplicates; a change picks again, except copies the project owner chose.
     var preferences = CopyPreferences() {
         didSet {
@@ -97,12 +103,14 @@ final class MediaList {
         rows.removeAll { ids.contains($0.id) }
         setAside = setAside.filter { !ids.contains($0.key) && !ids.contains($0.value.url) }
         replacing.subtract(ids)
+        failures = failures.filter { !ids.contains($0.key) }
         checkConflicts()
     }
 
     /// Where a row goes in the table. Apply moves only `.ready` rows.
     func status(_ id: URL) -> Status {
         if setAside[id] != nil { return .setAside }
+        if failures[id] != nil { return .attention("Couldn't move") }
         switch matches[id] {
         case .notFound: return .attention("No match found")
         case .unauthorized: return .attention("Token rejected")
@@ -175,8 +183,156 @@ final class MediaList {
         setAside.removeAll()
         better.removeAll()
         replacing.removeAll()
+        failures.removeAll()
+        result = nil
         matching = 0
         generation += 1
+    }
+
+    /// Ready rows among `ids`, or all Ready rows when `ids` is nil.
+    func applicable(_ ids: Set<URL>?) -> [Row] {
+        rows.filter { (ids?.contains($0.id) ?? true) && status($0.id) == .ready }
+    }
+
+    /// The common parent of `rows`' folders that the sandbox can't list (single dropped files),
+    /// so subtitles next to them can't be found until the project owner allows access.
+    func folderNeedingAccess(_ rows: [Row]) -> URL? {
+        let folders = Set(rows.map { $0.id.deletingLastPathComponent() }).filter {
+            Self.listing($0) == nil
+        }
+        guard var common = folders.first else { return nil }
+        for folder in folders {
+            while !folder.pathComponents.starts(with: common.pathComponents) {
+                common = common.deletingLastPathComponent()
+            }
+        }
+        return common
+    }
+
+    /// Moves the Ready rows among `ids` (all when nil) into the library with their subtitles,
+    /// handles the copies set aside for them per Settings > Duplicates and registers one undo
+    /// step. Rows that can't move go to Needs Attention with the system's reason.
+    func apply(_ ids: Set<URL>?, duplicates: URL?, undoManager: UndoManager?) {
+        var mover = FileMover()
+        var done = Set<URL>()
+        var moved = 0
+        for row in applicable(ids) {
+            guard case .matched(let match) = matches[row.id], let path = plannedPath(row.id),
+                let root = match.isEpisode ? shows : movies
+            else { continue }
+            let target = root.appending(path: path)
+            do {
+                if replacing.contains(row.id), case .inLibrary(let name) = conflicts[row.id],
+                    let copy = libraryCopy(row.id, name: name)
+                {
+                    try handleLoser(copy, &mover, duplicates)
+                }
+                try mover.move(FileMove(source: row.id, destination: target))
+                failures[row.id] = nil
+            } catch {
+                failures[row.id] = error.localizedDescription
+                note("Couldn't move \(row.name): \(error.localizedDescription)")
+                continue
+            }
+            note("Moved \(row.id.path) to \(target.path)")
+            for subtitle in Self.sidecars(of: row.id) ?? row.item.subtitles {
+                let name = JellyfinPath.subtitle(
+                    subtitle.lastPathComponent, oldVideo: row.name,
+                    newVideo: target.lastPathComponent)
+                let destination = target.deletingLastPathComponent().appending(path: name)
+                do {
+                    try mover.move(FileMove(source: subtitle, destination: destination))
+                } catch {
+                    let reason = error.localizedDescription
+                    note("Couldn't move \(subtitle.lastPathComponent): \(reason)")
+                }
+            }
+            done.insert(row.id)
+            moved += 1
+        }
+        let listed = Set(rows.map(\.id))
+        let losers = setAside.filter { _, kept in
+            done.contains(kept.url) || (ids == nil && !listed.contains(kept.url))
+        }
+        for loser in losers.keys.sorted(by: { $0.path < $1.path }) {
+            do {
+                try handleLoser(loser, &mover, duplicates)
+                done.insert(loser)
+            } catch {
+                note("Couldn't set aside \(loser.lastPathComponent): \(error.localizedDescription)")
+            }
+        }
+        let removed = rows.filter { done.contains($0.id) }
+        let aside = setAside.filter { done.contains($0.key) }
+        let replaced = replacing.intersection(done)
+        rows.removeAll { done.contains($0.id) }
+        setAside = setAside.filter { !done.contains($0.key) }
+        replacing.subtract(done)
+        result = "Moved \(moved) \(moved == 1 ? "file" : "files")"
+        note(result ?? "")
+        if let undoManager, !removed.isEmpty {
+            let batch = mover
+            let name = "Apply \(moved) \(moved == 1 ? "File" : "Files")"
+            undoManager.registerUndo(withTarget: self) { list in
+                list.undo(batch, removed, aside, replaced)
+                undoManager.registerUndo(withTarget: list) {
+                    $0.apply(ids, duplicates: duplicates, undoManager: undoManager)
+                }
+                undoManager.setActionName(name)
+            }
+            undoManager.setActionName(name)
+        }
+        checkConflicts()
+    }
+
+    /// A losing copy and its subtitles: left in place, moved to the Duplicates folder or trashed.
+    private func handleLoser(_ url: URL, _ mover: inout FileMover, _ folder: URL?) throws {
+        let files = [url] + (Self.sidecars(of: url) ?? [])
+        switch preferences.losers {
+        case .leave:
+            return
+        case .trash:
+            for file in files { try mover.trash(file) }
+            note("Moved \(url.path) to the Trash")
+        case .moveToFolder:
+            guard let folder else { return note("No Duplicates folder set; left \(url.path)") }
+            for file in files {
+                let destination = folder.appending(path: file.lastPathComponent)
+                try mover.move(FileMove(source: file, destination: destination))
+            }
+            note("Moved \(url.path) to \(folder.path)")
+        }
+    }
+
+    /// Puts an Apply back: files move back (those changed since are skipped and logged), rows
+    /// return to the list and are selected.
+    private func undo(
+        _ batch: FileMover, _ removed: [Row], _ aside: [URL: Kept], _ replaced: Set<URL>
+    ) {
+        var batch = batch
+        let skipped = batch.undo()
+        let lost = Set(skipped.map(\.source))
+        for move in skipped {
+            note("Couldn't undo \(move.source.lastPathComponent): moved or replaced since Apply")
+        }
+        let back = removed.filter { !lost.contains($0.id) }
+        rows = (rows + back).sorted(using: sortOrder)
+        setAside.merge(aside.filter { !lost.contains($0.key) }) { $1 }
+        replacing.formUnion(replaced)
+        restored = Set(back.map(\.id)).subtracting(aside.keys)
+        let skips = skipped.isEmpty ? "" : ", \(skipped.count) skipped (see Activity Log)"
+        result = "Moved \(back.count) back" + skips
+        note("Undo: " + (result ?? ""))
+        checkConflicts()
+    }
+
+    /// Subtitles next to `video`, or nil when the sandbox can't list its folder.
+    private static func sidecars(of video: URL) -> [URL]? {
+        listing(video.deletingLastPathComponent()).map { Sidecars.matching(video, among: $0) }
+    }
+
+    private static func listing(_ folder: URL) -> [URL]? {
+        try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
     }
 
     /// Matches again with the new token whatever has no result or failed.

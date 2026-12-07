@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The whole window is the drop target; actions live in the toolbar.
 struct MainView: View {
-    @Environment(SandboxSpike.self) private var spike
+    @Environment(Library.self) private var library
     @State private var list = MediaList(client: Fixture.current?.client)
     @State private var selection = Set<MediaItem.ID>()
     @State private var choosingFiles = false
@@ -11,6 +11,11 @@ struct MainView: View {
     @State private var query = ""
     @State private var fixing = false
     @State private var autosize: Any?
+    /// Rows waiting for Apply while the folder access panel is open; nil means all.
+    @State private var applying: Set<URL>?
+    @State private var accessFolder: URL?
+    @State private var askingAccess = false
+    @Environment(\.undoManager) private var undoManager
     /// Hidden, reordered and resized columns, kept across launches.
     @AppStorage("tableColumns") private var savedColumns = Data()
     @AppStorage(CopyPreferences.key) private var duplicateSettings = Data()
@@ -40,19 +45,21 @@ struct MainView: View {
             }
             .inspector(isPresented: $fixing) {
                 FixMatchView(
-                    list: list, selection: selection, movies: spike.folders[.movies],
-                    shows: spike.folders[.shows]
+                    list: list, selection: selection, movies: library.folders[.movies],
+                    shows: library.folders[.shows]
                 )
                 .inspectorColumnWidth(min: 260, ideal: 320, max: 520)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("fixMatch")
             }
             .toolbar { toolbar }
+            .focusedSceneValue(\.apply, applyAction)
+            .onChange(of: list.restored) { selection = list.restored }
             .onChange(of: duplicateSettings, initial: true) {
                 list.preferences = CopyPreferences(saved: duplicateSettings)
             }
             .onAppear {
-                list.note = { spike.note($0) }
+                list.note = { library.note($0) }
                 if let fixture = Fixture.current {
                     add([fixture.downloads])
                 }
@@ -62,12 +69,12 @@ struct MainView: View {
             }
             .onDisappear { ColumnAutosize.remove(autosize) }
             .onReceive(NotificationCenter.default.publisher(for: .tmdbTokenChanged)) { _ in
-                list.tokenChanged(movies: spike.folders[.movies], shows: spike.folders[.shows])
+                list.tokenChanged(movies: library.folders[.movies], shows: library.folders[.shows])
             }
     }
 
     @ViewBuilder private var content: some View {
-        if spike.folders[.shows] == nil {
+        if library.folders[.shows] == nil {
             ContentUnavailableView {
                 Label("Choose Library Folders", systemImage: "folder.badge.gearshape")
             } description: {
@@ -79,7 +86,7 @@ struct MainView: View {
             ContentUnavailableView {
                 Label("Drop Files or a Folder", systemImage: "film.stack")
             } description: {
-                Text("Videos and their subtitles move into your library.")
+                Text(list.result ?? "Videos and their subtitles move into your library.")
             } actions: {
                 Button("Add Files…") { choosingFiles = true }
             }
@@ -99,7 +106,49 @@ struct MainView: View {
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) { statusBar(shown: rows.count) }
                 .searchable(text: $query, placement: .toolbar)
+                // Single dropped files: the sandbox needs their folder to find subtitles.
+                .fileImporter(
+                    isPresented: $askingAccess, allowedContentTypes: [.folder],
+                    allowsMultipleSelection: false
+                ) { result in
+                    if case .success(let urls) = result {
+                        urls.forEach { _ = $0.startAccessingSecurityScopedResource() }
+                    }
+                    finishApply()
+                } onCancellation: {
+                    finishApply()
+                }
+                .fileDialogDefaultDirectory(accessFolder)
+                .fileDialogMessage("Allow access so subtitles next to your videos move with them.")
+                .fileDialogConfirmationLabel("Allow")
         }
+    }
+
+    /// Apply All with nothing Ready selected, Apply Selected otherwise (like Photos Import).
+    private var applyAction: ApplyAction {
+        let selected = selection.filter { list.status($0) == .ready }
+        return ApplyAction(
+            title: selected.isEmpty ? "Apply All" : "Apply Selected",
+            enabled: !list.applicable(selected.isEmpty ? nil : selected).isEmpty
+        ) {
+            apply(selected.isEmpty ? nil : selected)
+        }
+    }
+
+    /// Asks once for the folder of single dropped files, then moves.
+    private func apply(_ ids: Set<URL>?) {
+        applying = ids
+        accessFolder = list.folderNeedingAccess(list.applicable(ids))
+        if accessFolder == nil {
+            finishApply()
+        } else {
+            askingAccess = true
+        }
+    }
+
+    private func finishApply() {
+        list.apply(applying, duplicates: library.folders[.duplicates], undoManager: undoManager)
+        selection.removeAll()
     }
 
     /// Needs Attention (only when non-empty) above Ready; set-aside duplicates leave the table.
@@ -197,7 +246,8 @@ struct MainView: View {
     @ViewBuilder private func newName(_ row: Row) -> some View {
         switch (list.status(row.id), list.matches[row.id]) {
         case (.attention(let reason), let outcome):
-            let detail = if case .failed(let failure) = outcome { failure } else { row.newName }
+            let failed = if case .failed(let failure) = outcome { failure } else { row.newName }
+            let detail = list.failures[row.id] ?? failed
             Label(reason, systemImage: "exclamationmark.triangle.fill")
                 .symbolRenderingMode(.multicolor)
                 .help(detail)
@@ -211,6 +261,11 @@ struct MainView: View {
 
     private func statusBar(shown: Int) -> some View {
         HStack {
+            if let result = list.result {
+                Text(result)
+                    .accessibilityIdentifier("result")
+                Divider().frame(height: 12)
+            }
             if let problem = list.tokenProblem {
                 Label(
                     problem == .missing
@@ -250,8 +305,8 @@ struct MainView: View {
     }
 
     private func add(_ urls: [URL]) {
-        list.add(urls, movies: spike.folders[.movies], shows: spike.folders[.shows]) {
-            spike.note($0)
+        list.add(urls, movies: library.folders[.movies], shows: library.folders[.shows]) {
+            library.note($0)
         }
     }
 
@@ -269,6 +324,14 @@ struct MainView: View {
         ToolbarItem {
             Button("Fix Match", systemImage: "sidebar.trailing") { fixing.toggle() }
                 .help("Show or hide the inspector")
+        }
+        ToolbarItem {
+            let action = applyAction
+            Button(action.title, action: action.perform)
+                .buttonStyle(.borderedProminent)
+                .disabled(!action.enabled)
+                .help("Move the Ready files into your library (⌘Return)")
+                .accessibilityIdentifier("apply")
         }
     }
 }
