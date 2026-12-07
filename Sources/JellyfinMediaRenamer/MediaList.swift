@@ -37,12 +37,12 @@ final class MediaList {
         for url in urls {
             _ = url.startAccessingSecurityScopedResource()
         }
-        let known = Set((rows + unchanged).map(\.id))
+        let known = Set(rows.map(\.id) + unchanged.map(\.id))
         scanning += 1
         Task {
             let start = ContinuousClock.now
             var found = await MediaScan.scan(urls, skipping: known)
-            let listed = Set((rows + unchanged).map(\.id))
+            let listed = Set(rows.map(\.id) + unchanged.map(\.id))
             found.removeAll { listed.contains($0.id) }
             let done = found.filter { MediaScan.isInPlace($0, movies: movies, shows: shows) }
             let doneIDs = Set(done.map(\.id))
