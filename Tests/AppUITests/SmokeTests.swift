@@ -59,8 +59,8 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(inspector.waitForExistence(timeout: 5), "Inspector did not open")
         let listed = text(inspector, "Listed")
         XCTAssertTrue(listed.waitForExistence(timeout: 5), inspector.debugDescription)
-        let sizes = inspector.staticTexts.matching(
-            NSPredicate(format: "value == %@ OR label == %@", "Zero KB", "Zero KB"))
+        // Empty fixture files: both copies read as zero bytes ("Zero KB" or "Zero kB").
+        let sizes = inspector.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Zero'"))
         XCTAssertTrue(
             sizes.element(boundBy: 1).waitForExistence(timeout: 5), inspector.debugDescription)
         snap(app, "Duplicates compared in the inspector")
