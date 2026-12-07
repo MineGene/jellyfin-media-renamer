@@ -3,3 +3,6 @@ build/
 .swiftpm/
 *.xcodeproj/
 .DS_Store
+!Tests/AppUITests/AppUITests.xcodeproj/
+xcuserdata/
+project.xcworkspace/

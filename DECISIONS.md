@@ -4,6 +4,8 @@ Newest first.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-07 | UI smoke tests live in a small Xcode project (`Tests/AppUITests`, one UI-testing target, no app target) that launches the bundled app by path; the package stays SwiftPM | SwiftPM has no UI test targets; Apple's advice is an Xcode project for UI tests |
+| 2026-12-07 | Test mode: env `JMR_FIXTURE` gives dummy files in the app's temp folder and stored TMDB responses by path; no Keychain, no network | UI tests run on CI without a token or TMDB |
 | 2026-12-07 | File details for the inspector read locally with AVFoundation | No extra network use; helps pick the right duplicate |
 | 2026-12-07 | Auto-resolve only marks copies; default rules resolution > HDR > HEVC/AV1 > bitrate > audio channels > subtitles > size, reorderable and toggleable in Settings > Duplicates with device limits | One rule set for bulk duplicates; older playback devices may need different picks |
 | 2026-12-07 | Losing copies: Leave in place (default), Move to a chosen Duplicates folder, or Move to Trash (FileManager.trashItem, undoable); never permanent delete | Delete can't be undone and one wrong rule could lose a good copy; default leaves leftovers for manual handling |

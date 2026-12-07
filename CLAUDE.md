@@ -31,6 +31,7 @@ Out (needs the project owner's explicit yes, log in DECISIONS.md): any host but 
 - `swift format lint --strict -r Sources Tests`
 - `swift build -Xswiftc -warnings-as-errors`
 - `swift test`
+- After bundling: `xcodebuild test -project Tests/AppUITests/AppUITests.xcodeproj -scheme AppUITests -destination platform=macOS` (UI smoke tests)
 - `scripts/bundle.sh` makes `build/Jellyfin Media Renamer.app` (ad-hoc signed)
 
 ## Stop and ask the project owner

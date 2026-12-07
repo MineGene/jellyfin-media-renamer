@@ -4,7 +4,7 @@ import SwiftUI
 /// The whole window is the drop target; actions live in the toolbar.
 struct MainView: View {
     @Environment(SandboxSpike.self) private var spike
-    @State private var list = MediaList()
+    @State private var list = MediaList(client: Fixture.current?.client)
     @State private var selection = Set<MediaItem.ID>()
     @State private var choosingFiles = false
     @State private var dropTargeted = false
@@ -43,9 +43,14 @@ struct MainView: View {
                     shows: spike.folders[.shows]
                 )
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("fixMatch")
             }
             .toolbar { toolbar }
             .onAppear {
+                if let fixture = Fixture.current {
+                    add([fixture.downloads])
+                }
                 autosize = ColumnAutosize.install { [list] title in
                     MainView.contentWidth(of: title, in: list)
                 }
@@ -118,6 +123,7 @@ struct MainView: View {
             .customizationID("newName")
         }
         .tableStyle(.bordered(alternatesRowBackgrounds: true))
+        .accessibilityIdentifier("mediaTable")
         .contextMenu(forSelectionType: Row.ID.self) { ids in
             Button("Fix Match…") { fix(ids) }
                 .disabled(ids.isEmpty)
@@ -224,8 +230,10 @@ struct MainView: View {
                 Divider().frame(height: 12)
             }
             Text("\(list.rows.count) to rename, \(list.unchanged.count) No change (hidden)")
+                .accessibilityIdentifier("summary")
             if !list.conflicts.isEmpty {
                 Text("· \(list.conflicts.count) in conflict")
+                    .accessibilityIdentifier("conflicts")
             }
             if shown < list.rows.count {
                 Text("· \(shown) shown")

@@ -27,6 +27,11 @@ final class MediaList {
         didSet { rows.sort(using: sortOrder) }
     }
 
+    /// `client` answers TMDB instead of the Keychain token, for tests.
+    init(client: TMDBClient? = nil) {
+        self.client = client
+    }
+
     var isEmpty: Bool { rows.isEmpty && unchanged.isEmpty }
 
     /// Rows whose current, detected or new name contains `query`; all rows when it is empty.
