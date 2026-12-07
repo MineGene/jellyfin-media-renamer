@@ -1,7 +1,8 @@
 import RenamerCore
 import SwiftUI
 
-/// Inspector for the selected show or movie: ranked suggestions and a manual TMDB search.
+/// Inspector for the selected show or movie: file details, ranked suggestions and a manual
+/// TMDB search.
 /// Choosing a title re-points every listed file of that show or movie.
 struct FixMatchView: View {
     let list: MediaList
@@ -37,6 +38,9 @@ struct FixMatchView: View {
             Section("Detected") {
                 LabeledContent("Title", value: group.title.isEmpty ? "Unknown" : group.title)
                 LabeledContent("Files", value: group.items.count, format: .number)
+            }
+            if selection.count == 1, let id = selection.first {
+                FileDetailsSection(list: list, id: id)
             }
             Section("Matched To") {
                 if let current = group.current {

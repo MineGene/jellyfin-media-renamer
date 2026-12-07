@@ -42,7 +42,7 @@ struct MainView: View {
                     list: list, selection: selection, movies: spike.folders[.movies],
                     shows: spike.folders[.shows]
                 )
-                .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
+                .inspectorColumnWidth(min: 260, ideal: 320, max: 520)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("fixMatch")
             }
@@ -272,7 +272,7 @@ struct MainView: View {
         }
         ToolbarItem {
             Button("Fix Match", systemImage: "sidebar.trailing") { fixing.toggle() }
-                .help("Show or hide the match inspector")
+                .help("Show or hide the inspector")
         }
     }
 }

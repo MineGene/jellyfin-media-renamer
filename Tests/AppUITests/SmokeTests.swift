@@ -49,6 +49,19 @@ final class SmokeTests: XCTestCase {
         snap(app, "Kept one duplicate")
     }
 
+    @MainActor func testInspectorComparesDuplicates() throws {
+        let app = try launch()
+        let table = app.outlines["mediaTable"]
+        text(table, "Doctor Who (2005) S01E02.mkv").click()
+        app.toolbars.buttons["Fix Match"].click()
+        let inspector = app.descendants(matching: .any)["fixMatch"]
+        XCTAssertTrue(text(inspector, "Compare Copies").waitForExistence(timeout: 5))
+        XCTAssertTrue(text(inspector, "Listed").exists)
+        let sizes = inspector.staticTexts.matching(NSPredicate(format: "value == %@", "Zero KB"))
+        XCTAssertTrue(sizes.element(boundBy: 1).waitForExistence(timeout: 5))
+        snap(app, "Duplicates compared in the inspector")
+    }
+
     @MainActor func testColumnMenuHidesColumn() throws {
         let app = try launch()
         let table = app.outlines["mediaTable"]
