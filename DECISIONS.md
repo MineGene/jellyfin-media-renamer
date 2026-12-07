@@ -36,3 +36,4 @@ Newest first.
 | 2026-12-07 | tmdbid tag on movie names and show folders only, not on episode files | Jellyfin convention |
 | 2026-12-07 | Fix matches in an inspector; a choice re-points every listed file of that show or movie | One wrong show match usually means every episode is wrong |
 | 2026-12-07 | Fix matches shows small TMDB posters (image.tmdb.org, w92, memory cache only) and links to themoviedb.org pages | Project owner approved: easier to pick the right title; nothing is saved to the library |
+| 2026-12-07 | Table columns: hide/show from the header menu, layout saved in user defaults; divider double-click autosizes via an AppKit event monitor | Project owner's feedback; SwiftUI Table has no autosize API |

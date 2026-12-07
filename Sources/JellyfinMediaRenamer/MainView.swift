@@ -10,6 +10,9 @@ struct MainView: View {
     @State private var dropTargeted = false
     @State private var query = ""
     @State private var fixing = false
+    @State private var autosize: Any?
+    /// Hidden, reordered and resized columns, kept across launches.
+    @AppStorage("tableColumns") private var savedColumns = Data()
 
     var body: some View {
         content
@@ -42,6 +45,12 @@ struct MainView: View {
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
             }
             .toolbar { toolbar }
+            .onAppear {
+                autosize = ColumnAutosize.install { [list] title in
+                    MainView.contentWidth(of: title, in: list)
+                }
+            }
+            .onDisappear { ColumnAutosize.remove(autosize) }
             .onReceive(NotificationCenter.default.publisher(for: .tmdbTokenChanged)) { _ in
                 list.tokenChanged(movies: spike.folders[.movies], shows: spike.folders[.shows])
             }
@@ -85,28 +94,32 @@ struct MainView: View {
 
     /// Full-width style so the last column reaches the window edge, like Activity Monitor.
     private func table(_ rows: [Row]) -> some View {
-        Table(rows, selection: $selection, sortOrder: $list.sortOrder) {
+        Table(
+            rows, selection: $selection, sortOrder: $list.sortOrder, columnCustomization: columns
+        ) {
             TableColumn("Current Name", value: \.name, comparator: .localizedStandard) { row in
                 Text(row.name).help(row.item.video.path)
             }
+            .customizationID("name")
+            .disabledCustomizationBehavior(.visibility)
             TableColumn("Detected", value: \.detected, comparator: .localizedStandard) { row in
                 Text(row.detected)
             }
+            .customizationID("detected")
             TableColumn("Subtitles", value: \.subtitleCount) { row in
                 Text(row.subtitleCount, format: .number)
                     .help(row.item.subtitles.map(\.lastPathComponent).joined(separator: "\n"))
             }
             .width(min: 60, ideal: 70, max: 90)
+            .customizationID("subtitles")
             TableColumn("New Name", value: \.newName, comparator: .localizedStandard) { row in
                 newName(row)
             }
+            .customizationID("newName")
         }
         .tableStyle(.bordered(alternatesRowBackgrounds: true))
         .contextMenu(forSelectionType: Row.ID.self) { ids in
-            Button("Fix Match…") {
-                selection = ids
-                fixing = true
-            }
+            Button("Fix Match…") { fix(ids) }
             .disabled(ids.isEmpty)
             Divider()
             Button("Keep Both as Versions") { list.keepBoth(ids) }
@@ -116,12 +129,46 @@ struct MainView: View {
             }
             .disabled(ids.count != 1 || !isDuplicate(ids.first))
         } primaryAction: { ids in
-            selection = ids
-            fixing = true
+            fix(ids)
         }
         .onDeleteCommand {
             list.remove(selection)
             selection.removeAll()
+        }
+    }
+
+    /// Selects the clicked rows and shows the inspector. Presenting while the context menu is
+    /// still closing was dropped, so it waits for the next run loop turn.
+    private func fix(_ ids: Set<Row.ID>) {
+        selection = ids
+        Task { @MainActor in fixing = true }
+    }
+
+    /// Column layout from AppStorage; the header's context menu shows and hides columns.
+    private var columns: Binding<TableColumnCustomization<Row>> {
+        Binding {
+            (try? JSONDecoder().decode(TableColumnCustomization<Row>.self, from: savedColumns))
+                ?? TableColumnCustomization()
+        } set: {
+            savedColumns = (try? JSONEncoder().encode($0)) ?? Data()
+        }
+    }
+
+    /// Widest text of a column, for double-click autosize on the header divider.
+    private static func contentWidth(of title: String, in list: MediaList) -> CGFloat? {
+        let width = ColumnAutosize.textWidth
+        let rows = list.rows
+        switch title {
+        case "Current Name": return rows.map { width($0.name) }.max()
+        case "Detected": return rows.map { width($0.detected) }.max()
+        case "Subtitles": return rows.map { width(String($0.subtitleCount)) }.max()
+        case "New Name":
+            // Conflicts show a warning symbol before the name.
+            return rows.map { row in
+                let text = row.newName.isEmpty ? "Not matched yet" : row.newName
+                return width(text) + (list.conflicts[row.id] == nil ? 0 : 22)
+            }.max()
+        default: return nil
         }
     }
 
