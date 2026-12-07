@@ -147,7 +147,7 @@ struct MainView: View {
     /// still closing was dropped, so it waits for the next run loop turn.
     private func fix(_ ids: Set<Row.ID>) {
         selection = ids
-        Task { @MainActor in fixing = true }
+        Task { @MainActor in _ = fixing }
     }
 
     /// Column layout from AppStorage; the header's context menu shows and hides columns.
