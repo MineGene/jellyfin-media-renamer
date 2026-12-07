@@ -9,49 +9,49 @@ final class SmokeTests: XCTestCase {
 
     @MainActor func testSortAndSearch() throws {
         let app = try launch()
-        let table = app.tables["mediaTable"]
+        let table = app.outlines["mediaTable"]
         table.buttons["New Name"].click()
-        XCTAssertTrue(firstRow(table).staticTexts["Doctor Who (2005) S01E01 Rose.mkv"].exists)
+        XCTAssertTrue(text(firstRow(table), "Doctor Who (2005) S01E01 Rose.mkv").exists)
         table.buttons["New Name"].click()
-        XCTAssertTrue(firstRow(table).staticTexts["The Matrix (1999) [tmdbid-603].mkv"].exists)
+        XCTAssertTrue(text(firstRow(table), "The Matrix (1999) [tmdbid-603].mkv").exists)
         snap(app, "Sorted by New Name, descending")
         let search = app.searchFields.firstMatch
         search.click()
         search.typeText("matrix")
-        XCTAssertTrue(app.staticTexts["· 1 shown"].waitForExistence(timeout: 5))
-        XCTAssertEqual(table.tableRows.count, 1)
+        XCTAssertTrue(text(app, "· 1 shown").waitForExistence(timeout: 5))
+        XCTAssertEqual(table.outlineRows.count, 1)
         snap(app, "Search")
     }
 
     @MainActor func testFixMatchFromContextMenu() throws {
         let app = try launch()
-        let table = app.tables["mediaTable"]
-        table.staticTexts["Doctor.Who.2005.S01E01.720p.mkv"].rightClick()
+        let table = app.outlines["mediaTable"]
+        text(table, "Doctor.Who.2005.S01E01.720p.mkv").rightClick()
         app.menuItems["Fix Match…"].click()
         let inspector = app.descendants(matching: .any)["fixMatch"]
         XCTAssertTrue(inspector.waitForExistence(timeout: 5), "Fix Match… did not open")
         snap(app, "Fix Match inspector")
         inspector.buttons["Use"].firstMatch.click()
-        let classic = table.staticTexts["Doctor Who (1963) S01E01.mkv"]
+        let classic = text(table, "Doctor Who (1963) S01E01.mkv")
         XCTAssertTrue(classic.waitForExistence(timeout: 5), "Use did not re-point the show")
         snap(app, "Re-pointed to Doctor Who (1963)")
     }
 
     @MainActor func testCollisionsKeepThisOne() throws {
         let app = try launch()
-        let table = app.tables["mediaTable"]
-        XCTAssertTrue(app.staticTexts["· 3 in conflict"].waitForExistence(timeout: 5))
-        table.staticTexts["Doctor Who (2005) S01E02.mkv"].rightClick()
+        let table = app.outlines["mediaTable"]
+        XCTAssertTrue(text(app, "· 3 in conflict").waitForExistence(timeout: 5))
+        text(table, "Doctor Who (2005) S01E02.mkv").rightClick()
         snap(app, "Duplicate menu")
         app.menuItems["Keep This One"].click()
-        XCTAssertTrue(app.staticTexts["· 1 in conflict"].waitForExistence(timeout: 5))
-        XCTAssertFalse(table.staticTexts["doctor.who.2005.s01e02.1080p.mkv"].exists)
+        XCTAssertTrue(text(app, "· 1 in conflict").waitForExistence(timeout: 5))
+        XCTAssertFalse(text(table, "doctor.who.2005.s01e02.1080p.mkv").exists)
         snap(app, "Kept one duplicate")
     }
 
     @MainActor func testColumnMenuHidesColumn() throws {
         let app = try launch()
-        let table = app.tables["mediaTable"]
+        let table = app.outlines["mediaTable"]
         table.buttons["Detected"].rightClick()
         snap(app, "Column menu")
         app.menuItems["Detected"].click()
@@ -88,14 +88,19 @@ final class SmokeTests: XCTestCase {
         app.launchEnvironment["JMR_FIXTURE"] = String(decoding: fixture, as: UTF8.self)
         app.launch()
         addTeardownBlock { @MainActor in app.terminate() }
-        let matched = app.tables["mediaTable"].staticTexts["Doctor Who (2005) S01E01 Rose.mkv"]
+        let matched = text(app.outlines["mediaTable"], "Doctor Who (2005) S01E01 Rose.mkv")
         XCTAssertTrue(matched.waitForExistence(timeout: 15), app.debugDescription)
         snap(app, "Launched")
         return app
     }
 
+    /// Static texts show their string as value, not label.
+    @MainActor private func text(_ scope: XCUIElement, _ value: String) -> XCUIElement {
+        scope.staticTexts.matching(NSPredicate(format: "value == %@", value)).firstMatch
+    }
+
     @MainActor private func firstRow(_ table: XCUIElement) -> XCUIElement {
-        table.tableRows.element(boundBy: 0)
+        table.outlineRows.element(boundBy: 0)
     }
 
     @MainActor private func snap(_ app: XCUIApplication, _ name: String) {
