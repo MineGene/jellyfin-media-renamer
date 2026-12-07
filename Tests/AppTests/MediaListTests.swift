@@ -78,6 +78,22 @@ struct MediaListTests {
         #expect(list.details.isEmpty)
     }
 
+    @Test func describesTracks() {
+        var details = MediaDetails()
+        details.audio = [
+            AudioTrack(channels: 2, language: "und"), AudioTrack(channels: 6, language: "eng"),
+        ]
+        details.subtitles = [
+            SubtitleTrack(language: "eng"), SubtitleTrack(language: "en"),
+            SubtitleTrack(language: "eng", forced: true), SubtitleTrack(language: "und"),
+        ]
+        let english = Locale.current.localizedString(forLanguageCode: "en") ?? "en"
+        #expect(FileDetailsSection.value("Audio", details) == "Stereo\n5.1 · \(english)")
+        #expect(
+            FileDetailsSection.value("Subtitles", details)
+                == "\(english), \(english) (Forced), Unknown")
+    }
+
     static let files = [
         "Doctor.Who.2005.S01E01.720p.mkv", "Doctor Who (2005) S01E02.mkv",
         "doctor.who.2005.s01e02.1080p.mkv", "The.Matrix.1999.1080p.mkv",

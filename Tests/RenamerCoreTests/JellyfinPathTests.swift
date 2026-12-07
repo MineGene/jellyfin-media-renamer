@@ -79,6 +79,9 @@ struct JellyfinPathTests {
         let episode = JellyfinPath.episode(
             doctorWho, season: 1, episode: 1, title: "Who? What/Where", ext: "mkv")
         #expect(episode.hasSuffix(" S01E01 Who WhatWhere.mkv"))
+        let dotted = JellyfinPath.episode(
+            doctorWho, season: 4, episode: 1, title: "W.W.D.D.", ext: "mkv")
+        #expect(dotted.hasSuffix(" S04E01 W.W.D.D.mkv"))
     }
 
     @Test(arguments: [
