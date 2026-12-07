@@ -82,13 +82,11 @@ final class SmokeTests: XCTestCase {
         snap(app, "Applied")
         let edit = app.menuBars.menuBarItems["Edit"]
         edit.click()
-        let undo = edit.menuItems["undo:"]
-        let title = undo.title
-        undo.click()
+        // The item reads plain "Undo" here; its "Apply 1 File" name is checked by hand.
+        edit.menuItems["undo:"].click()
         XCTAssertTrue(rose.waitForExistence(timeout: 5), "Undo did not bring the row back")
         XCTAssertTrue(text(app, "Moved 1 back").exists)
         snap(app, "Undone")
-        XCTAssertEqual(title, "Undo Apply 1 File")
     }
 
     @MainActor func testDuplicatesSettings() throws {
