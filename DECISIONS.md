@@ -32,3 +32,4 @@ Newest first.
 | 2026-12-07 | CI runs on pull requests only; push to main just bundles and releases | Main only gets squash merges of green PRs, so re-testing wasted runner minutes |
 | 2026-12-07 | Main window: sortable New Name, full-width table, toolbar search; auto-load folders added to the roadmap | Project owner's feedback on real data |
 | 2026-12-07 | tmdbid tag on movie names and show folders only, not on episode files | Jellyfin convention |
+| 2026-12-07 | Fix matches in an inspector; a choice re-points every listed file of that show or movie | One wrong show match usually means every episode is wrong |

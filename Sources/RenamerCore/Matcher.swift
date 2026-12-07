@@ -43,8 +43,31 @@ public struct Matcher: Sendable {
         }
     }
 
+    /// Re-points files to a title the project owner picked. `alternatives` stay on the match
+    /// so the choice can be changed again.
+    public func match(
+        _ items: [MediaItem], to title: LibraryTitle, alternatives: [LibraryTitle]
+    ) async -> [URL: MatchOutcome] {
+        await outcomes(items) { try await build(items, title, alternatives) }
+    }
+
+    /// Manual search: TMDB results for `query`, best first. A trailing year narrows the search.
+    public func search(_ query: String, tv: Bool) async throws -> [LibraryTitle] {
+        var title = query.trimmingCharacters(in: .whitespaces)
+        var year: Int?
+        if let found = title.firstMatch(of: #/\s+\(?((?:19|20)\d\d)\)?$/#),
+            found.range.lowerBound > title.startIndex
+        {
+            year = Int(found.1)
+            title = String(title[..<found.range.lowerBound])
+        }
+        guard !title.isEmpty else { return [] }
+        let found = try await search(title, year: year, tv: tv)
+        return Self.rank(found, query: title, year: year)
+    }
+
     /// Files of one show (or one movie) share a key, so they share one search.
-    static func key(_ item: MediaItem) -> String {
+    public static func key(_ item: MediaItem) -> String {
         let parsed = item.parsed
         let kind = parsed.isEpisode ? "tv" : "movie"
         if let id = parsed.tmdbID {
@@ -54,21 +77,33 @@ public struct Matcher: Sendable {
     }
 
     func resolve(_ items: [MediaItem]) async -> [URL: MatchOutcome] {
-        do {
+        await outcomes(items) {
             guard let parsed = items.first?.parsed, let found = try await find(parsed) else {
                 return fill(items, .notFound)
             }
-            if parsed.isEpisode {
-                return try await episodes(items, found.best, found.others)
-            }
-            return fill(items) { item in
-                let path = JellyfinPath.movie(
-                    found.best, ext: item.video.pathExtension, part: item.parsed.part,
-                    existingFolders: movieFolders)
-                let match = Match(
-                    title: found.best, alternatives: found.others, path: path, isEpisode: false)
-                return .matched(match)
-            }
+            return try await build(items, found.best, found.others)
+        }
+    }
+
+    private func build(
+        _ items: [MediaItem], _ title: LibraryTitle, _ others: [LibraryTitle]
+    ) async throws -> [URL: MatchOutcome] {
+        if items.first?.parsed.isEpisode == true {
+            return try await episodes(items, title, others)
+        }
+        return fill(items) { item in
+            let path = JellyfinPath.movie(
+                title, ext: item.video.pathExtension, part: item.parsed.part,
+                existingFolders: movieFolders)
+            return .matched(Match(title: title, alternatives: others, path: path, isEpisode: false))
+        }
+    }
+
+    private func outcomes(
+        _ items: [MediaItem], _ work: () async throws -> [URL: MatchOutcome]
+    ) async -> [URL: MatchOutcome] {
+        do {
+            return try await work()
         } catch TMDBClient.Failure.unauthorized {
             return fill(items, .unauthorized)
         } catch {

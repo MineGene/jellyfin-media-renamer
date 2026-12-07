@@ -80,13 +80,45 @@ final class MediaList {
         match(candidates.filter { matches[$0.id] == nil }, movies, shows)
     }
 
+    /// The show or movie behind the selected rows, when they all belong to one.
+    func group(of ids: Set<URL>) -> MatchGroup? {
+        let keys = Set(rows.filter { ids.contains($0.id) }.map { Matcher.key($0.item) })
+        guard keys.count == 1, let key = keys.first else { return nil }
+        let items = rows.map(\.item).filter { Matcher.key($0) == key }
+        let current = items.lazy.compactMap { item -> Match? in
+            if case .matched(let match) = self.matches[item.id] { match } else { nil }
+        }.first
+        return MatchGroup(key: key, items: items, current: current)
+    }
+
+    /// Re-points every row of `group` to `title`; the old match joins the alternatives.
+    func repoint(_ group: MatchGroup, to title: LibraryTitle, movies: URL?, shows: URL?) {
+        guard let client = makeClient() else { return }
+        let previous = group.current.map { [$0.title] + $0.alternatives } ?? []
+        let alternatives = previous.filter { $0.tmdbID != title.tmdbID }
+        let matcher = makeMatcher(client, movies, shows)
+        let generation = generation
+        matching += group.items.count
+        for item in group.items {
+            matches[item.id] = nil
+        }
+        Task {
+            let results = await matcher.match(group.items, to: title, alternatives: alternatives)
+            receive(results, generation: generation, shows: shows)
+        }
+    }
+
+    /// Manual TMDB search for the inspector. Empty without a token.
+    func search(_ query: String, tv: Bool) async throws -> [LibraryTitle] {
+        guard let client = makeClient() else { return [] }
+        return try await Matcher(client: client).search(query, tv: tv)
+    }
+
     /// Looks the items up on TMDB. Episodes in No change are checked for their episode title
     /// and come back to the list when it differs.
     private func match(_ items: [MediaItem], _ movies: URL?, _ shows: URL?) {
         guard !items.isEmpty, let client = makeClient() else { return }
-        let matcher = Matcher(
-            client: client, movieFolders: Self.folders(in: movies),
-            showFolders: Self.folders(in: shows))
+        let matcher = makeMatcher(client, movies, shows)
         let generation = generation
         matching += items.count
         Task {
@@ -94,6 +126,12 @@ final class MediaList {
                 await self.receive(results, generation: generation, shows: shows)
             }
         }
+    }
+
+    private func makeMatcher(_ client: TMDBClient, _ movies: URL?, _ shows: URL?) -> Matcher {
+        Matcher(
+            client: client, movieFolders: Self.folders(in: movies),
+            showFolders: Self.folders(in: shows))
     }
 
     private func receive(_ results: [URL: MatchOutcome], generation: Int, shows: URL?) {
@@ -157,6 +195,16 @@ struct Row: Identifiable {
     var name: String { item.name }
     var detected: String { item.detected }
     var subtitleCount: Int { item.subtitleCount }
+}
+
+/// Rows of one show or movie, fixed together in the inspector.
+struct MatchGroup {
+    var key: String
+    var items: [MediaItem]
+    var current: Match?
+
+    var isEpisode: Bool { items.first?.parsed.isEpisode ?? false }
+    var title: String { items.first?.parsed.title ?? "" }
 }
 
 enum TokenProblem {

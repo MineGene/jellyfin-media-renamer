@@ -9,6 +9,7 @@ struct MainView: View {
     @State private var choosingFiles = false
     @State private var dropTargeted = false
     @State private var query = ""
+    @State private var fixing = false
 
     var body: some View {
         content
@@ -32,6 +33,13 @@ struct MainView: View {
                 allowsMultipleSelection: true
             ) {
                 if case .success(let urls) = $0 { add(urls) }
+            }
+            .inspector(isPresented: $fixing) {
+                FixMatchView(
+                    list: list, selection: selection, movies: spike.folders[.movies],
+                    shows: spike.folders[.shows]
+                )
+                .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
             }
             .toolbar { toolbar }
             .onReceive(NotificationCenter.default.publisher(for: .tmdbTokenChanged)) { _ in
@@ -94,6 +102,16 @@ struct MainView: View {
             }
         }
         .tableStyle(.bordered(alternatesRowBackgrounds: true))
+        .contextMenu(forSelectionType: Row.ID.self) { ids in
+            Button("Fix Match…") {
+                selection = ids
+                fixing = true
+            }
+            .disabled(ids.isEmpty)
+        } primaryAction: { ids in
+            selection = ids
+            fixing = true
+        }
         .onDeleteCommand {
             list.remove(selection)
             selection.removeAll()
@@ -165,6 +183,10 @@ struct MainView: View {
             }
             .help("Remove all files from the list")
             .disabled(list.isEmpty)
+        }
+        ToolbarItem {
+            Button("Fix Match", systemImage: "sidebar.trailing") { fixing.toggle() }
+                .help("Show or hide the match inspector")
         }
     }
 }
