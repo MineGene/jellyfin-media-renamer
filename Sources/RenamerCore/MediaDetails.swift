@@ -143,7 +143,7 @@ enum Matroska {
     ) {
         var type: UInt64 = 0
         var codec = ""
-        var language = "eng"
+        var legacy = "eng"
         var bcp47: String?
         var width: Int?
         var height: Int?
@@ -153,7 +153,7 @@ enum Matroska {
             switch child.id {
             case 0x83: type = reader.uint(child)
             case 0x86: codec = reader.string(child)
-            case 0x22_B59C: language = reader.string(child)
+            case 0x22_B59C: legacy = reader.string(child)
             case 0x22_B59D: bcp47 = reader.string(child)
             case 0xE0:  // Video
                 for video in reader.children(of: child) {
@@ -172,7 +172,7 @@ enum Matroska {
             default: break
             }
         }
-        let language = bcp47 ?? language
+        let language = bcp47 ?? legacy
         switch type {
         case 1 where details.codec == nil:
             details.codec = MediaDetails.codecName(codec)
