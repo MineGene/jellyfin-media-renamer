@@ -26,13 +26,31 @@ struct JellyfinMediaRenamerApp: App {
         .keyboardShortcut("l", modifiers: [.command, .option])
 
         Settings {
-            SettingsView()
+            SettingsPanes()
                 .environment(spike)
         }
     }
 }
 
-/// Settings: the library folders and the TMDB token.
+/// Settings panes in a toolbar; opens on the pane used last.
+struct SettingsPanes: View {
+    @AppStorage("settingsPane") private var pane = "general"
+
+    var body: some View {
+        TabView(selection: $pane) {
+            Tab("General", systemImage: "gearshape", value: "general") { SettingsView() }
+            Tab("TMDB", systemImage: "key", value: "tmdb") {
+                Form { TokenSection() }.formStyle(.grouped).frame(width: 520)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Tab("Duplicates", systemImage: "square.on.square", value: "duplicates") {
+                DuplicatesSettings()
+            }
+        }
+    }
+}
+
+/// Settings > General: the library folders.
 struct SettingsView: View {
     @Environment(SandboxSpike.self) private var spike
     @State private var choosing = LibraryFolder.movies
@@ -41,7 +59,7 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
-                ForEach(LibraryFolder.allCases) { folder in
+                ForEach([LibraryFolder.movies, .shows]) { folder in
                     LabeledContent(folder.rawValue) {
                         HStack {
                             if let url = spike.folders[folder] {
@@ -64,7 +82,6 @@ struct SettingsView: View {
                 Text("Renamed files move into these folders.")
                     .foregroundStyle(.secondary)
             }
-            TokenSection()
         }
         .formStyle(.grouped)
         .frame(width: 520)

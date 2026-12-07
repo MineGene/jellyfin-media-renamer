@@ -10,16 +10,18 @@ final class SmokeTests: XCTestCase {
     @MainActor func testSortAndSearch() throws {
         let app = try launch()
         let table = app.outlines["mediaTable"]
+        XCTAssertTrue(text(app, "· 3 need attention").waitForExistence(timeout: 5))
+        let matrix = text(table, "The.Matrix.1999.1080p.mkv")
+        let episode = text(table, "Doctor Who (2005) S01E02.mkv")
         header(table, "New Name").click()
-        XCTAssertTrue(text(firstRow(table), "Doctor Who (2005) S01E01 Rose.mkv").exists)
+        XCTAssertLessThan(episode.frame.minY, matrix.frame.minY)
         header(table, "New Name").click()
-        XCTAssertTrue(text(firstRow(table), "The Matrix (1999) [tmdbid-603].mkv").exists)
+        XCTAssertLessThan(matrix.frame.minY, episode.frame.minY)
         snap(app, "Sorted by New Name, descending")
         let search = app.searchFields.firstMatch
         search.click()
         search.typeText("matrix")
         XCTAssertTrue(text(app, "· 1 shown").waitForExistence(timeout: 5))
-        XCTAssertEqual(table.outlineRows.count, 1)
         snap(app, "Search")
     }
 
@@ -37,33 +39,53 @@ final class SmokeTests: XCTestCase {
         snap(app, "Re-pointed to Doctor Who (1963)")
     }
 
-    @MainActor func testCollisionsKeepThisOne() throws {
+    @MainActor func testKeepThisCopy() throws {
         let app = try launch()
         let table = app.outlines["mediaTable"]
-        XCTAssertTrue(text(app, "· 3 in conflict").waitForExistence(timeout: 5))
-        text(table, "Doctor Who (2005) S01E02.mkv").rightClick()
-        snap(app, "Duplicate menu")
-        app.menuItems["Keep This One"].click()
-        XCTAssertTrue(text(app, "· 1 in conflict").waitForExistence(timeout: 5))
-        XCTAssertFalse(text(table, "doctor.who.2005.s01e02.1080p.mkv").exists)
-        snap(app, "Kept one duplicate")
+        XCTAssertTrue(text(app, "· 3 need attention").waitForExistence(timeout: 5))
+        snap(app, "Needs Attention and Ready")
+        text(table, "Doctor Who (2005) S01E02.mkv").click()
+        let inspector = openInspector(app)
+        let listed = text(inspector, "Listed")
+        XCTAssertTrue(listed.waitForExistence(timeout: 5), inspector.debugDescription)
+        snap(app, "Copies that can't be told apart")
+        inspector.buttons["Keep This Copy"].firstMatch.click()
+        XCTAssertTrue(text(app, "· 1 need attention").waitForExistence(timeout: 5))
+        let other = text(table, "doctor.who.2005.s01e02.1080p.mkv")
+        XCTAssertTrue(other.waitForNonExistence(timeout: 5))
+        snap(app, "Kept one copy, the other set aside")
     }
 
-    @MainActor func testInspectorComparesDuplicates() throws {
+    @MainActor func testReplaceWorseLibraryCopy() throws {
         let app = try launch()
         let table = app.outlines["mediaTable"]
-        XCTAssertTrue(text(app, "· 3 in conflict").waitForExistence(timeout: 5))
-        text(table, "Doctor Who (2005) S01E02.mkv").click()
+        XCTAssertTrue(text(table, "Library copy is worse").waitForExistence(timeout: 5))
+        text(table, "The.Matrix.1999.1080p.mkv").click()
+        let inspector = openInspector(app)
+        let library = text(inspector, "In Library")
+        XCTAssertTrue(library.waitForExistence(timeout: 5), inspector.debugDescription)
+        XCTAssertTrue(inspector.descendants(matching: .any)["keptReason"].exists)
+        snap(app, "Better than the library copy")
+        inspector.buttons["Replace"].click()
+        XCTAssertTrue(text(app, "· 2 need attention").waitForExistence(timeout: 5))
+        snap(app, "Replace chosen")
+    }
+
+    @MainActor func testDuplicatesSettings() throws {
+        let app = try launch()
+        app.typeKey(",", modifierFlags: .command)
+        app.toolbars.buttons["Duplicates"].firstMatch.click()
+        let rule = app.checkBoxes["Larger file"]
+        XCTAssertTrue(rule.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.radioButtons["Leave in Place"].exists)
+        snap(app, "Settings > Duplicates")
+    }
+
+    @MainActor private func openInspector(_ app: XCUIApplication) -> XCUIElement {
         app.toolbars.buttons["Fix Match"].click()
         let inspector = app.descendants(matching: .any)["fixMatch"]
         XCTAssertTrue(inspector.waitForExistence(timeout: 5), "Inspector did not open")
-        let listed = text(inspector, "Listed")
-        XCTAssertTrue(listed.waitForExistence(timeout: 5), inspector.debugDescription)
-        // Empty fixture files: both copies read as zero bytes ("Zero KB" or "Zero kB").
-        let sizes = inspector.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'Zero'"))
-        XCTAssertTrue(
-            sizes.element(boundBy: 1).waitForExistence(timeout: 5), inspector.debugDescription)
-        snap(app, "Duplicates compared in the inspector")
+        return inspector
     }
 
     @MainActor func testColumnMenuHidesColumn() throws {
@@ -78,11 +100,12 @@ final class SmokeTests: XCTestCase {
 
     private static let files = [
         "Doctor.Who.2005.S01E01.720p.mkv", "Doctor Who (2005) S01E02.mkv",
-        "doctor.who.2005.s01e02.1080p.mkv", "The.Matrix.1999.1080p.mkv",
+        "doctor.who.2005.s01e02.1080p.mkv", "The.Matrix.1999.1080p.mkv|100",
         "Movies/The Matrix (1999) [tmdbid-603]/The Matrix (1999) [tmdbid-603].mkv",
     ]
 
-    /// Launches the app on the fixture files and waits until they are matched.
+    /// Launches the app on the fixture files (empty unless `|bytes`) and waits until they are
+    /// matched.
     @MainActor private func launch() throws -> XCUIApplication {
         let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -120,10 +143,6 @@ final class SmokeTests: XCTestCase {
     @MainActor private func text(_ scope: XCUIElement, _ value: String) -> XCUIElement {
         scope.staticTexts.matching(NSPredicate(format: "value == %@ OR label == %@", value, value))
             .firstMatch
-    }
-
-    @MainActor private func firstRow(_ table: XCUIElement) -> XCUIElement {
-        table.outlineRows.element(boundBy: 0)
     }
 
     @MainActor private func snap(_ app: XCUIApplication, _ name: String) {
