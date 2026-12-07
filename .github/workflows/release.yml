@@ -3,6 +3,14 @@ name: release
 on:
   push:
     branches: [main]
+    # Docs-only merges don't cut a release; skipped pushes start no run, so run_number versions stay continuous. Keep in step with ci.yml.
+    paths-ignore:
+      - '*.md'
+      - 'LICENSE*'
+      - '.gitignore'
+      - 'docs/**'
+      - '.claude/**'
+      - '.github/dependabot.yml'
 
 permissions:
   contents: write
