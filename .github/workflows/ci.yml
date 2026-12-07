@@ -12,16 +12,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci:
-    runs-on: xcode-27
-    timeout-minutes: 20
+  # Linux, so docs-only PRs never wait for the Mac runner.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
     steps:
       - name: Changed files
         # Docs-only PRs skip build and tests but still pass the required check. Keep the list in step with release.yml paths-ignore.
         id: changes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
         run: |
           gh api "$PR/files?per_page=100" --jq '.[].filename' > "$RUNNER_TEMP/files"
           cat "$RUNNER_TEMP/files"
@@ -33,44 +36,56 @@ jobs:
           fi
       - name: HIG citation
         # UI changes must cite the HIG page they follow (CLAUDE.md). Reads the PR live, so a re-run sees edits.
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
         run: |
           if grep -qE '^(Sources/JellyfinMediaRenamer|App)/' "$RUNNER_TEMP/files"; then
             gh api "$PR" --jq .body | grep -qE '^HIG: https://developer\.apple\.com/design/human-interface-guidelines/' \
               || { echo "::error::UI change: add a line 'HIG: <developer.apple.com HIG page URL>' to the PR description, then re-run."; exit 1; }
           fi
+
+  # The required check. Runs even if changes failed (a skipped job would count as passing): fails if changes failed,
+  # passes or fails on Linux in seconds when there is no code to build, otherwise lints, builds and tests on the Mac.
+  ci:
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'true' && 'xcode-27' || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - name: Changed files check
+        if: needs.changes.result != 'success'
+        run: echo "::error::The changes job failed (see its log)." && exit 1
+      - name: Docs-only
+        if: needs.changes.outputs.code == 'false'
+        run: echo "Docs-only change, nothing to build."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code == 'true'
       - name: Toolchain
-        if: steps.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code == 'true'
         run: swift --version && xcodebuild -version
       - name: Lint
-        if: steps.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code == 'true'
         run: swift format lint --strict --recursive Sources Tests Package.swift
       - name: Build
-        if: steps.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code == 'true'
         run: swift build -Xswiftc -warnings-as-errors
       - name: Test
-        if: steps.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code == 'true'
         run: swift test
       - name: Bundle and verify signature
-        if: steps.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code == 'true'
         run: scripts/bundle.sh 0.0.0 ${{ github.run_number }}
       - name: UI tests
-        if: steps.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code == 'true'
         run: >
           xcodebuild test -project Tests/AppUITests/AppUITests.xcodeproj
           -scheme AppUITests -destination platform=macOS
           -resultBundlePath build/UITests.xcresult
       - name: Export UI test screenshots
-        if: always() && steps.changes.outputs.code == 'true'
+        if: always() && needs.changes.result == 'success' && needs.changes.outputs.code == 'true'
         run: >
           xcrun xcresulttool export attachments --path build/UITests.xcresult
           --output-path build/screenshots
       - name: Upload UI test screenshots
-        if: always() && steps.changes.outputs.code == 'true'
+        if: always() && needs.changes.result == 'success' && needs.changes.outputs.code == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ui-test-results
