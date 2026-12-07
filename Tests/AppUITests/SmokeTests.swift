@@ -116,7 +116,7 @@ final class SmokeTests: XCTestCase {
     @MainActor func testAboutShowsTMDBAttribution() throws {
         let app = try launch()
         app.menuBars.menuBarItems["Jellyfin Media Renamer"].click()
-        app.menuItems["about"].click()
+        app.menuItems["About Jellyfin Media Renamer"].click()
         let notice = app.staticTexts.containing(NSPredicate(format: "value CONTAINS 'TMDB API'"))
             .firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 5), app.debugDescription)
