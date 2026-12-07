@@ -4,6 +4,8 @@ Newest first.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-07 | A collision is the same episode (season, episode, part) or movie (part) in the same library folder, whatever the title or extension, either twice in the list or already on disk; flagged rows show a warning and Apply skips them | Never overwrite, and never two copies of one episode by accident |
+| 2026-12-07 | Keep Both adds the file's resolution as a Jellyfin version (` - 1080p`); without one, or with the same one, the project owner keeps one (Keep This One takes the others off the list, files untouched) or renames by hand | No invented labels; nothing is deleted |
 | 2026-12-07 | Matching ranks TMDB results by exact title (or original title), then same year (±1 counts half), else TMDB order; the next 9 are kept as alternatives | Simple and predictable; Fix matches picks from the alternatives |
 | 2026-12-07 | Files with `[tmdbid-N]` in name or folder skip search and use that title; a year-filtered search with no results retries without the year | Fewer requests; release years often differ by region |
 | 2026-12-07 | Multi-episode files take the first episode's title; a missing season keeps the name without a title | Short names; never blocks a match |

@@ -12,7 +12,7 @@ One item per PR. Done when its "done when" is true and CI is green.
 - [x] Main window: load via picker and drag, allowlist filter, table current vs new, No change hidden, clear. Done when: a 3,000-file folder lists in about a second.
 - [x] Matching: one search per show, progressive fill, ranked alternatives. Done when: a real sample folder matches.
 - [x] Fix matches: inspector with alternatives and manual search. Done when: the project owner can re-point a wrong match.
-- [ ] Duplicates and collisions: same target, existing in library, existing untagged show folder. Done when: no path is ever overwritten in tests.
+- [x] Duplicates and collisions: same target, existing in library, existing untagged show folder. Done when: no path is ever overwritten in tests.
 - [ ] Apply and undo: selected rows, subtitles move too, undo until quit, empty created folders removed. Done when: apply then undo restores the original tree exactly.
 - [ ] Auto-load folders: pick folders in Settings (e.g. Downloads) that load into the list when the app opens. Done when: opening the app lists those folders without a drop.
 - [ ] About window with TMDB attribution.
