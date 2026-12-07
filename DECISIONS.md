@@ -44,9 +44,8 @@ Newest first.
 | 2026-12-06 | Undo every apply until quit | Project owner's request |
 | 2026-12-06 | Never overwrite; duplicates resolved as keep one / keep both as versions / skip | Project owner's request |
 | 2026-12-06 | Episode title in filename; `[tmdbid-N]` on show folders | Matches Jellyfin docs |
-| 2026-12-06 | TMDB language en-AU | Matches the project owner's Jellyfin language |
 | 2026-12-06 | Separate Movies and Shows library folders chosen in Settings | Project owner's request |
-| 2026-12-06 | App Sandbox on, ad-hoc signed, launched after xattr | No developer key |
+| 2026-12-06 | TMDB language en-AU; App Sandbox on, ad-hoc signed, launched after xattr | Matches the project owner's Jellyfin language; no developer key |
 | 2026-12-06 | Subtitles move and rename with their video; backlog in ROADMAP.md, no GitHub issues | Project owner's request; only Claude uses GitHub |
 | 2026-12-07 | CI runs on pull requests only; push to main just bundles and releases | Main only gets squash merges of green PRs, so re-testing wasted runner minutes |
 | 2026-12-07 | Main window: sortable New Name, full-width table, toolbar search; auto-load folders added to the roadmap | Project owner's feedback on real data |
