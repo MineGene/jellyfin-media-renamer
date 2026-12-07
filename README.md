@@ -12,3 +12,4 @@ xattr -dr com.apple.quarantine "/Applications/Jellyfin Media Renamer.app"
 ```
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
