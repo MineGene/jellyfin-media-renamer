@@ -41,3 +41,4 @@ Newest first.
 | 2026-12-07 | Fix matches in an inspector; a choice re-points every listed file of that show or movie | One wrong show match usually means every episode is wrong |
 | 2026-12-07 | Fix matches shows small TMDB posters (image.tmdb.org, w92, memory cache only) and links to themoviedb.org pages | Project owner approved: easier to pick the right title; nothing is saved to the library |
 | 2026-12-07 | Table columns: hide/show from the header menu, layout saved in user defaults; divider double-click autosizes via an AppKit event monitor | Project owner's feedback; SwiftUI Table has no autosize API |
+| 2026-12-07 | Automated app tests next: many Swift Testing unit tests, a few XCUITest smoke tests with fixtures and screenshots on CI; look, Keychain prompts, xattr launch, Finder drag and the real library stay manual | Catch broken actions before release with Apple tools only |
