@@ -99,6 +99,20 @@ final class SmokeTests: XCTestCase {
         snap(app, "Settings > Duplicates")
     }
 
+    /// Launching already lists the fixture's Downloads folder, which is an auto-load folder.
+    @MainActor func testAutoLoadSettings() throws {
+        let app = try launch()
+        app.typeKey(",", modifierFlags: .command)
+        app.toolbars.buttons["General"].firstMatch.click()
+        let remove = app.buttons["removeAutoLoad"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["addAutoLoad"].exists)
+        snap(app, "Settings > General with an auto-load folder")
+        remove.click()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        snap(app, "Auto-load folder removed")
+    }
+
     @MainActor private func openInspector(_ app: XCUIApplication) -> XCUIElement {
         app.toolbars.buttons["Fix Match"].click()
         let inspector = app.descendants(matching: .any)["fixMatch"]

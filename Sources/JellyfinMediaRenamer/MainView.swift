@@ -55,14 +55,16 @@ struct MainView: View {
             .toolbar { toolbar }
             .focusedSceneValue(\.apply, applyAction)
             .onChange(of: list.restored) { selection = list.restored }
+            .onChange(of: library.autoLoad) { old, new in
+                let added = new.filter { !old.contains($0) }
+                if !added.isEmpty { add(added) }
+            }
             .onChange(of: duplicateSettings, initial: true) {
                 list.preferences = CopyPreferences(saved: duplicateSettings)
             }
             .onAppear {
                 list.note = { library.note($0) }
-                if let fixture = Fixture.current {
-                    add([fixture.downloads])
-                }
+                if !library.autoLoad.isEmpty { add(library.autoLoad) }
                 autosize = ColumnAutosize.install { [list] title in
                     MainView.contentWidth(of: title, in: list)
                 }

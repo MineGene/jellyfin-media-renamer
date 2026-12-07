@@ -74,10 +74,11 @@ struct SettingsPanes: View {
     }
 }
 
-/// Settings > General: the library folders.
+/// Settings > General: the library folders and the folders listed at launch.
 struct SettingsView: View {
     @Environment(Library.self) private var library
-    @State private var choosing = LibraryFolder.movies
+    /// The folder being chosen; nil means a new auto-load folder.
+    @State private var choosing: LibraryFolder?
     @State private var showingPicker = false
 
     var body: some View {
@@ -93,10 +94,7 @@ struct SettingsView: View {
                                 Text("Not set")
                                     .foregroundStyle(.secondary)
                             }
-                            Button("Choose…") {
-                                choosing = folder
-                                showingPicker = true
-                            }
+                            Button("Choose…") { choose(folder) }
                         }
                     }
                 }
@@ -106,13 +104,43 @@ struct SettingsView: View {
                 Text("Renamed files move into these folders.")
                     .foregroundStyle(.secondary)
             }
+            Section {
+                ForEach(library.autoLoad, id: \.self) { url in
+                    LabeledContent {
+                        Button("Remove", systemImage: "minus") { library.removeAutoLoad(url) }
+                            .labelStyle(.iconOnly)
+                            .help("Stop listing this folder when the app opens")
+                            .accessibilityIdentifier("removeAutoLoad")
+                    } label: {
+                        Label(url.lastPathComponent, systemImage: "folder")
+                            .help(url.path)
+                    }
+                }
+                Button("Add Folder…", systemImage: "plus") { choose(nil) }
+                    .accessibilityIdentifier("addAutoLoad")
+            } header: {
+                Text("Auto-Load Folders")
+            } footer: {
+                Text("Listed when the app opens, so you don't have to drop them in.")
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .fileImporter(isPresented: $showingPicker, allowedContentTypes: [.folder]) {
-            if case .success(let url) = $0 { library.set(choosing, to: url) }
+            guard case .success(let url) = $0 else { return }
+            if let choosing {
+                library.set(choosing, to: url)
+            } else {
+                library.addAutoLoad(url)
+            }
         }
+    }
+
+    private func choose(_ folder: LibraryFolder?) {
+        choosing = folder
+        showingPicker = true
     }
 }
 
