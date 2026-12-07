@@ -10,9 +10,9 @@ final class SmokeTests: XCTestCase {
     @MainActor func testSortAndSearch() throws {
         let app = try launch()
         let table = app.outlines["mediaTable"]
-        table.buttons["New Name"].click()
+        header(table, "New Name").click()
         XCTAssertTrue(text(firstRow(table), "Doctor Who (2005) S01E01 Rose.mkv").exists)
-        table.buttons["New Name"].click()
+        header(table, "New Name").click()
         XCTAssertTrue(text(firstRow(table), "The Matrix (1999) [tmdbid-603].mkv").exists)
         snap(app, "Sorted by New Name, descending")
         let search = app.searchFields.firstMatch
@@ -52,7 +52,7 @@ final class SmokeTests: XCTestCase {
     @MainActor func testColumnMenuHidesColumn() throws {
         let app = try launch()
         let table = app.outlines["mediaTable"]
-        table.buttons["Detected"].rightClick()
+        header(table, "Detected").rightClick()
         snap(app, "Column menu")
         app.menuItems["Detected"].click()
         XCTAssertTrue(table.buttons["Detected"].waitForNonExistence(timeout: 5))
@@ -92,6 +92,11 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(matched.waitForExistence(timeout: 15), app.debugDescription)
         snap(app, "Launched")
         return app
+    }
+
+    /// Column headers report not hittable, so they are clicked by position.
+    @MainActor private func header(_ table: XCUIElement, _ title: String) -> XCUICoordinate {
+        table.buttons[title].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     }
 
     /// Static texts show their string as value, not label.
