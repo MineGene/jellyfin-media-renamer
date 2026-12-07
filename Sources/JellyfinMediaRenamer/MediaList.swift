@@ -9,6 +9,10 @@ final class MediaList {
     private(set) var rows: [MediaItem] = []
     private(set) var unchanged: [MediaItem] = []
     private(set) var scanning = 0
+    /// Table sort order; new rows are sorted in. Name first by default.
+    var sortOrder = [KeyPathComparator(\MediaItem.name, comparator: .localizedStandard)] {
+        didSet { rows.sort(using: sortOrder) }
+    }
 
     var isEmpty: Bool { rows.isEmpty && unchanged.isEmpty }
 
@@ -27,7 +31,7 @@ final class MediaList {
             found.removeAll { listed.contains($0.id) }
             let done = found.filter { MediaScan.isInPlace($0, movies: movies, shows: shows) }
             let doneIDs = Set(done.map(\.id))
-            rows += found.filter { !doneIDs.contains($0.id) }
+            rows = (rows + found.filter { !doneIDs.contains($0.id) }).sorted(using: sortOrder)
             unchanged += done
             scanning -= 1
             let seconds = (ContinuousClock.now - start) / .seconds(1)
@@ -47,6 +51,9 @@ final class MediaList {
 }
 
 extension MediaItem {
+    var name: String { video.lastPathComponent }
+    var subtitleCount: Int { subtitles.count }
+
     /// What the name says, for the Detected column: `Doctor Who · S01E02` or `Inception · 2010`.
     var detected: String {
         var text = parsed.title.isEmpty ? "Unknown" : parsed.title

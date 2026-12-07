@@ -62,7 +62,7 @@ struct SettingsView: View {
             TokenSection()
         }
         .formStyle(.grouped)
-        .frame(width: 480)
+        .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .fileImporter(isPresented: $showingPicker, allowedContentTypes: [.folder]) {
             if case .success(let url) = $0 { spike.set(choosing, to: url) }
@@ -84,6 +84,7 @@ struct TokenSection: View {
                     HStack {
                         Label("Saved in Keychain", systemImage: "checkmark.circle")
                             .foregroundStyle(.secondary)
+                            .fixedSize()
                         Button("Remove", action: remove)
                     }
                 } else {
