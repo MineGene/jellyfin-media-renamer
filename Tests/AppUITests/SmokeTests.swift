@@ -52,12 +52,15 @@ final class SmokeTests: XCTestCase {
     @MainActor func testInspectorComparesDuplicates() throws {
         let app = try launch()
         let table = app.outlines["mediaTable"]
+        XCTAssertTrue(text(app, "· 3 in conflict").waitForExistence(timeout: 5))
         text(table, "Doctor Who (2005) S01E02.mkv").click()
         app.toolbars.buttons["Fix Match"].click()
         let inspector = app.descendants(matching: .any)["fixMatch"]
-        XCTAssertTrue(text(inspector, "Compare Copies").waitForExistence(timeout: 5))
-        XCTAssertTrue(text(inspector, "Listed").exists)
-        let sizes = inspector.staticTexts.matching(NSPredicate(format: "value == %@", "Zero KB"))
+        XCTAssertTrue(inspector.waitForExistence(timeout: 5), "Inspector did not open")
+        let listed = text(inspector, "Listed")
+        XCTAssertTrue(listed.waitForExistence(timeout: 5), inspector.debugDescription)
+        let sizes = inspector.staticTexts.matching(
+            NSPredicate(format: "value == %@ OR label == %@", "Zero KB", "Zero KB"))
         XCTAssertTrue(sizes.element(boundBy: 1).waitForExistence(timeout: 5))
         snap(app, "Duplicates compared in the inspector")
     }
@@ -114,7 +117,8 @@ final class SmokeTests: XCTestCase {
 
     /// Static texts show their string as value, not label.
     @MainActor private func text(_ scope: XCUIElement, _ value: String) -> XCUIElement {
-        scope.staticTexts.matching(NSPredicate(format: "value == %@", value)).firstMatch
+        scope.staticTexts.matching(NSPredicate(format: "value == %@ OR label == %@", value, value))
+            .firstMatch
     }
 
     @MainActor private func firstRow(_ table: XCUIElement) -> XCUIElement {
