@@ -225,7 +225,7 @@ final class MediaList {
                 if replacing.contains(row.id), case .inLibrary(let name) = conflicts[row.id],
                     let copy = libraryCopy(row.id, name: name)
                 {
-                    try handleLoser(copy, &mover, duplicates)
+                    try handleLoser(copy, &mover, duplicates, replacing: true)
                 }
                 try mover.move(FileMove(source: row.id, destination: target))
                 failures[row.id] = nil
@@ -288,9 +288,14 @@ final class MediaList {
     }
 
     /// A losing copy and its subtitles: left in place, moved to the Duplicates folder or trashed.
-    private func handleLoser(_ url: URL, _ mover: inout FileMover, _ folder: URL?) throws {
+    /// A replaced library copy always makes way: to the Duplicates folder if set, else the Trash.
+    private func handleLoser(
+        _ url: URL, _ mover: inout FileMover, _ folder: URL?, replacing: Bool = false
+    ) throws {
         let files = [url] + (Self.sidecars(of: url) ?? [])
-        switch preferences.losers {
+        var losers = preferences.losers
+        if replacing { losers = folder == nil ? .trash : .moveToFolder }
+        switch losers {
         case .leave:
             return
         case .trash:

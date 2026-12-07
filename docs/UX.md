@@ -73,7 +73,7 @@ Multiple selection: shows only what the rows share (e.g. Match when all are one 
 - Rules (Settings > Duplicates, reorderable, each with a checkbox): resolution, HDR, HEVC/AV1, bitrate, audio channels, subtitles, size. Device limits: max resolution, Avoid HEVC/AV1, Avoid HDR.
 - **Losing copies** follow Settings > Duplicates: Leave in Place (default; the row leaves the list, file untouched), Move to Folder…, Move to Trash. Never permanent delete. Trash is undoable and recoverable (Finder Put Back).
 - Equal copies with different resolutions: Keep Both as Versions stays a context-menu command, not automatic.
-- **Copy already in the library** (inLibrary collision): if the incoming copy is not better, it becomes the losing copy automatically. If it is better, the row goes to Needs Attention with Replace (library copy is handled like a losing copy) or Keep Both. The app never touches a library file on its own.
+- **Copy already in the library** (inLibrary collision): if the incoming copy is not better, it becomes the losing copy automatically. If it is better, the row goes to Needs Attention with Replace (the library copy and its subtitles always make way: to the Duplicates folder if one is set, else the Trash; undoable) or Keep Both. The app never touches a library file on its own.
 
 ## 7. Apply
 
