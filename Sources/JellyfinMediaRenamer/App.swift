@@ -6,6 +6,11 @@ import SwiftUI
 struct JellyfinMediaRenamerApp: App {
     @State private var spike = SandboxSpike()
 
+    init() {
+        // Poster thumbnails are cached in memory only: no disk caches (CLAUDE.md scope).
+        URLCache.shared = URLCache(memoryCapacity: 32 << 20, diskCapacity: 0)
+    }
+
     var body: some Scene {
         Window("Jellyfin Media Renamer", id: "main") {
             MainView()

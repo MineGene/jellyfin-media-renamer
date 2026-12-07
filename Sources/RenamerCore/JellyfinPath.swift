@@ -5,11 +5,14 @@ public struct LibraryTitle: Equatable, Sendable {
     public var name: String
     public var year: Int?
     public var tmdbID: Int
+    /// TMDB poster image path such as `/abc.jpg`, for the Fix matches thumbnail.
+    public var posterPath: String?
 
-    public init(name: String, year: Int?, tmdbID: Int) {
+    public init(name: String, year: Int?, tmdbID: Int, posterPath: String? = nil) {
         self.name = name
         self.year = year
         self.tmdbID = tmdbID
+        self.posterPath = posterPath
     }
 }
 
