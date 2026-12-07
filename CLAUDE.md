@@ -4,7 +4,7 @@ One job: rename and file TV and movie videos (plus subtitle sidecars) into the p
 
 ## Scope
 In: load files/folders (picker, drag), filter to allowlist, parse names, match via TMDB, table of current vs new path, fix matches (ranked alternatives + manual search), duplicate/collision handling, apply selected, undo until quit, clear list, Settings (TMDB token, Movies folder, Shows folder).
-Out (needs the project owner's explicit yes, log in DECISIONS.md): any host but api.themoviedb.org, artwork/NFO, extras, splitting files, folder watching, disk caches or databases, third-party packages, extra windows, iOS.
+Out (needs the project owner's explicit yes, log in DECISIONS.md): any host but api.themoviedb.org (and image.tmdb.org thumbnails, see DECISIONS), saved artwork/NFO, extras, splitting files, folder watching, disk caches or databases, third-party packages, extra windows, iOS.
 
 ## Rules
 - Apple frameworks only. Native SwiftUI controls, follow macOS HIG. macOS 27, Apple Silicon.

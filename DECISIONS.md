@@ -33,3 +33,4 @@ Newest first.
 | 2026-12-07 | Main window: sortable New Name, full-width table, toolbar search; auto-load folders added to the roadmap | Project owner's feedback on real data |
 | 2026-12-07 | tmdbid tag on movie names and show folders only, not on episode files | Jellyfin convention |
 | 2026-12-07 | Fix matches in an inspector; a choice re-points every listed file of that show or movie | One wrong show match usually means every episode is wrong |
+| 2026-12-07 | Fix matches shows small TMDB posters (image.tmdb.org, w92, memory cache only) and links to themoviedb.org pages | Project owner approved: easier to pick the right title; nothing is saved to the library |

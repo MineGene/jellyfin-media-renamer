@@ -40,7 +40,7 @@ struct FixMatchView: View {
             }
             Section("Matched To") {
                 if let current = group.current {
-                    candidate(current.title)
+                    candidate(current.title, tv: group.isEpisode)
                 } else {
                     Text("No match").foregroundStyle(.secondary)
                 }
@@ -48,7 +48,7 @@ struct FixMatchView: View {
             if let current = group.current, !current.alternatives.isEmpty {
                 Section("Suggestions") {
                     ForEach(current.alternatives, id: \.tmdbID) { title in
-                        candidate(title, use: group)
+                        candidate(title, tv: group.isEpisode, use: group)
                     }
                 }
             }
@@ -65,7 +65,7 @@ struct FixMatchView: View {
                     Text(searchFailure).foregroundStyle(.secondary)
                 }
                 ForEach(results, id: \.tmdbID) { title in
-                    candidate(title, use: group)
+                    candidate(title, tv: group.isEpisode, use: group)
                 }
             } header: {
                 Text(group.isEpisode ? "Search TMDB Shows" : "Search TMDB Movies")
@@ -77,14 +77,26 @@ struct FixMatchView: View {
         .formStyle(.grouped)
     }
 
-    /// A TMDB title with its year and id, and a Use button unless it is the current match.
-    private func candidate(_ title: LibraryTitle, use group: MatchGroup? = nil) -> some View {
-        HStack {
+    /// A TMDB title with poster, year and a link to its TMDB page, and a Use button unless it
+    /// is the current match.
+    private func candidate(
+        _ title: LibraryTitle, tv: Bool, use group: MatchGroup? = nil
+    ) -> some View {
+        let page = title.pageURL(tv: tv)
+        return HStack {
+            Poster(url: title.posterURL)
             VStack(alignment: .leading) {
                 Text(title.name)
-                Text("\(title.year.map(String.init) ?? "No year") · tmdbid-\(title.tmdbID)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    Text(title.year.map(String.init) ?? "No year")
+                    Text(verbatim: "·")
+                    if let page {
+                        Link("tmdbid-\(String(title.tmdbID))", destination: page)
+                            .help("Open on TMDB")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             Spacer()
             if let group {
@@ -92,6 +104,11 @@ struct FixMatchView: View {
                     list.repoint(group, to: title, movies: movies, shows: shows)
                 }
                 .disabled(group.current?.title.tmdbID == title.tmdbID)
+            }
+        }
+        .contextMenu {
+            if let page {
+                Link("Open on TMDB", destination: page)
             }
         }
     }
@@ -110,5 +127,24 @@ struct FixMatchView: View {
                 searchFailure = "Search failed: \(error.localizedDescription)"
             }
         }
+    }
+}
+
+/// Small poster thumbnail from TMDB, with a placeholder while loading or when there is none.
+private struct Poster: View {
+    let url: URL?
+
+    var body: some View {
+        AsyncImage(url: url) { image in
+            image.resizable().aspectRatio(contentMode: .fill)
+        } placeholder: {
+            Rectangle().fill(.quaternary)
+                .overlay {
+                    Image(systemName: "film").foregroundStyle(.secondary).imageScale(.small)
+                }
+        }
+        .frame(width: 27, height: 40)
+        .clipShape(.rect(cornerRadius: 3))
+        .accessibilityHidden(true)
     }
 }
