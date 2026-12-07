@@ -47,7 +47,7 @@ jobs:
   ci:
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ needs.changes.outputs.code == 'true' && 'xcode-27' || 'ubuntu-latest' }}
+    runs-on: ${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'true' && 'xcode-27' || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - name: Changed files check
@@ -80,12 +80,12 @@ jobs:
           -scheme AppUITests -destination platform=macOS
           -resultBundlePath build/UITests.xcresult
       - name: Export UI test screenshots
-        if: always() && needs.changes.outputs.code == 'true'
+        if: always() && needs.changes.result == 'success' && needs.changes.outputs.code == 'true'
         run: >
           xcrun xcresulttool export attachments --path build/UITests.xcresult
           --output-path build/screenshots
       - name: Upload UI test screenshots
-        if: always() && needs.changes.outputs.code == 'true'
+        if: always() && needs.changes.result == 'success' && needs.changes.outputs.code == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ui-test-results
