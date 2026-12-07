@@ -80,8 +80,11 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(text(app, "Moved 1 file").waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(rose.waitForNonExistence(timeout: 5))
         snap(app, "Applied")
-        app.menuBars.menuBarItems["Edit"].click()
-        app.menuItems["Undo Apply 1 File"].click()
+        let edit = app.menuBars.menuBarItems["Edit"]
+        edit.click()
+        let undo = edit.menuItems["Undo Apply 1 File"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), edit.debugDescription)
+        undo.click()
         XCTAssertTrue(rose.waitForExistence(timeout: 5), "Undo did not bring the row back")
         XCTAssertTrue(text(app, "Moved 1 back").exists)
         snap(app, "Undone")
