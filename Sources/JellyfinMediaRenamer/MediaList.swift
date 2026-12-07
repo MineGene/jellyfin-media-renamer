@@ -6,7 +6,7 @@ import RenamerCore
 @MainActor
 @Observable
 final class MediaList {
-    private(set) var rows: [MediaItem] = []
+    private(set) var rows: [Row] = []
     private(set) var unchanged: [MediaItem] = []
     private(set) var scanning = 0
     /// TMDB results by video; rows without one are still matching or not matched yet.
@@ -16,11 +16,20 @@ final class MediaList {
     private var client: TMDBClient?
     private var generation = 0
     /// Table sort order; new rows are sorted in. Name first by default.
-    var sortOrder = [KeyPathComparator(\MediaItem.name, comparator: .localizedStandard)] {
+    var sortOrder = [KeyPathComparator(\Row.name, comparator: .localizedStandard)] {
         didSet { rows.sort(using: sortOrder) }
     }
 
     var isEmpty: Bool { rows.isEmpty && unchanged.isEmpty }
+
+    /// Rows whose current, detected or new name contains `query`; all rows when it is empty.
+    func rows(matching query: String) -> [Row] {
+        let query = query.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return rows }
+        return rows.filter { row in
+            [row.name, row.detected, row.newName].contains { $0.localizedStandardContains(query) }
+        }
+    }
 
     func add(
         _ urls: [URL], movies: URL?, shows: URL?, note: @escaping @MainActor (String) -> Void
@@ -37,7 +46,8 @@ final class MediaList {
             found.removeAll { listed.contains($0.id) }
             let done = found.filter { MediaScan.isInPlace($0, movies: movies, shows: shows) }
             let doneIDs = Set(done.map(\.id))
-            rows = (rows + found.filter { !doneIDs.contains($0.id) }).sorted(using: sortOrder)
+            let fresh = found.filter { !doneIDs.contains($0.id) }.map(row)
+            rows = (rows + fresh).sorted(using: sortOrder)
             unchanged += done
             scanning -= 1
             match(found.filter { !doneIDs.contains($0.id) || $0.parsed.isEpisode }, movies, shows)
@@ -66,7 +76,7 @@ final class MediaList {
         generation += 1
         matching = 0
         matches = matches.filter { if case .matched = $0.value { true } else { false } }
-        let candidates = rows + unchanged.filter(\.parsed.isEpisode)
+        let candidates = rows.map(\.item) + unchanged.filter(\.parsed.isEpisode)
         match(candidates.filter { matches[$0.id] == nil }, movies, shows)
     }
 
@@ -98,9 +108,22 @@ final class MediaList {
                 guard case .matched(let match) = results[item.id] else { return false }
                 return MediaScan.relativePath(item.video, under: shows) != match.path
             }.map(\.id))
-        guard !outdated.isEmpty else { return }
-        rows = (rows + unchanged.filter { outdated.contains($0.id) }).sorted(using: sortOrder)
+        for index in rows.indices where results[rows[index].id] != nil {
+            rows[index].newName = Self.newName(matches[rows[index].id])
+        }
+        let back = unchanged.filter { outdated.contains($0.id) }.map(row)
+        rows = (rows + back).sorted(using: sortOrder)
         unchanged.removeAll { outdated.contains($0.id) }
+    }
+
+    private func row(_ item: MediaItem) -> Row {
+        Row(item: item, newName: Self.newName(matches[item.id]))
+    }
+
+    /// The New Name file name, or empty until matched so unmatched rows sort together.
+    private static func newName(_ outcome: MatchOutcome?) -> String {
+        guard case .matched(let match) = outcome else { return "" }
+        return (match.path as NSString).lastPathComponent
     }
 
     /// Reads the token once per launch; reading may show one Keychain prompt per update.
@@ -123,6 +146,17 @@ final class MediaList {
             (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
         }.map(\.lastPathComponent)
     }
+}
+
+/// A table row: the video plus its New Name, stored so the column can sort.
+struct Row: Identifiable {
+    var item: MediaItem
+    var newName = ""
+
+    var id: URL { item.id }
+    var name: String { item.name }
+    var detected: String { item.detected }
+    var subtitleCount: Int { item.subtitleCount }
 }
 
 enum TokenProblem {
