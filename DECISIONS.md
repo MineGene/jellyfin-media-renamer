@@ -4,6 +4,7 @@ Newest first.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-07 | Dependabot GitHub Actions PRs (all update types) squash auto-merge once `ci` is green; 7-day cooldown, 14 for majors | Project owner won't review them; CI gates them and the cooldown guards against compromised releases. Their merges cut no release (GITHUB_TOKEN pushes start no workflows) |
 | 2026-12-07 | docs/UX.md is the UX plan; preview sheet dropped (Undo is the safety net); duplicates auto-resolve without a command; Needs Attention and Ready sections | Project owner's sign-off on a HIG-based plan; HIG says not to confirm undoable actions |
 | 2026-12-07 | UI PRs need a `HIG: <url>` line in the description; the ci job checks it | Keeps every UI decision tied to the current HIG without a manual step |
 | 2026-12-07 | File details: AVFoundation for MP4/MOV and other formats it opens; a small built-in reader for MKV/WebM track headers (first 2 MB, Foundation only); size from the file system, bitrate = size / runtime; sidecar languages from file names; details read on demand, memory only | AVFoundation can't open Matroska and most downloads are MKV (project owner chose the built-in reader) |
