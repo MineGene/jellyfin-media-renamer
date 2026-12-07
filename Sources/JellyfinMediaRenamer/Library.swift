@@ -18,14 +18,66 @@ enum LibraryFolder: String, CaseIterable, Identifiable {
 @Observable
 final class Library {
     private(set) var folders: [LibraryFolder: URL] = [:]
+    /// Folders listed when the app opens (Settings > General), e.g. Downloads.
+    private(set) var autoLoad: [URL] = []
     private(set) var log: [String] = []
+    private static let autoLoadKey = "autoLoadBookmarks"
 
     init() {
         if let fixture = Fixture.current {
             folders = [.movies: fixture.movies, .shows: fixture.shows]
+            autoLoad = [fixture.downloads]
         } else {
             LibraryFolder.allCases.forEach(restore)
+            restoreAutoLoad()
         }
+    }
+
+    func addAutoLoad(_ url: URL) {
+        guard !autoLoad.contains(url) else { return }
+        _ = url.startAccessingSecurityScopedResource()
+        autoLoad.append(url)
+        saveAutoLoad()
+        note("Auto-load folder added: \(url.path)")
+    }
+
+    func removeAutoLoad(_ url: URL) {
+        autoLoad.removeAll { $0 == url }
+        saveAutoLoad()
+        note("Auto-load folder removed: \(url.path)")
+    }
+
+    private func saveAutoLoad() {
+        guard Fixture.current == nil else { return }
+        do {
+            let bookmarks = try autoLoad.map {
+                try $0.bookmarkData(
+                    options: .withSecurityScope, includingResourceValuesForKeys: nil,
+                    relativeTo: nil)
+            }
+            UserDefaults.standard.set(bookmarks, forKey: Self.autoLoadKey)
+        } catch {
+            note("Couldn't save the auto-load folders: \(error.localizedDescription)")
+        }
+    }
+
+    private func restoreAutoLoad() {
+        let bookmarks = UserDefaults.standard.array(forKey: Self.autoLoadKey) as? [Data] ?? []
+        var refresh = false
+        for data in bookmarks {
+            do {
+                var stale = false
+                let url = try URL(
+                    resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil,
+                    bookmarkDataIsStale: &stale)
+                _ = url.startAccessingSecurityScopedResource()
+                autoLoad.append(url)
+                refresh = refresh || stale
+            } catch {
+                note("Couldn't open an auto-load folder: \(error.localizedDescription)")
+            }
+        }
+        if refresh { saveAutoLoad() }
     }
 
     func set(_ folder: LibraryFolder, to url: URL) {

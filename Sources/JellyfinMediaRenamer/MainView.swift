@@ -60,9 +60,7 @@ struct MainView: View {
             }
             .onAppear {
                 list.note = { library.note($0) }
-                if let fixture = Fixture.current {
-                    add([fixture.downloads])
-                }
+                if !library.autoLoad.isEmpty { add(library.autoLoad) }
                 autosize = ColumnAutosize.install { [list] title in
                     MainView.contentWidth(of: title, in: list)
                 }
