@@ -13,6 +13,9 @@ One item per PR. Done when its "done when" is true and CI is green.
 - [x] Matching: one search per show, progressive fill, ranked alternatives. Done when: a real sample folder matches.
 - [x] Fix matches: inspector with alternatives and manual search. Done when: the project owner can re-point a wrong match.
 - [x] Duplicates and collisions: same target, existing in library, existing untagged show folder. Done when: no path is ever overwritten in tests.
+- [ ] File details in inspector: read locally with AVFoundation (no network): resolution, codec, HDR or SDR, audio channels and language, runtime, size, bitrate, subtitle languages; duplicates side by side. Done when: a duplicate's copies can be compared in the inspector.
+- [ ] Auto-resolve duplicates: "Auto-resolve Duplicates" command marks the best copy, rules in order: higher resolution, HDR over SDR, HEVC/AV1 over H.264, higher bitrate, more audio channels, has subtitles, larger file. Settings > Duplicates: reorderable rules with a checkbox each; device limits (max resolution, Avoid HEVC/AV1, Avoid HDR); losing copies: Leave in place (default), Move to folder…, Move to Trash. Done when: tests pick the expected copy for default and limited settings.
+- [ ] Preview before bulk actions: Apply and Auto-resolve open a sheet listing every move, rename and trash, plus skipped items with the reason; nothing happens until Apply in the sheet. Done when: cancelling the sheet changes no file.
 - [ ] Apply and undo: selected rows, subtitles move too, undo until quit, empty created folders removed. Done when: apply then undo restores the original tree exactly.
 - [ ] Auto-load folders: pick folders in Settings (e.g. Downloads) that load into the list when the app opens. Done when: opening the app lists those folders without a drop.
 - [ ] About window with TMDB attribution.
