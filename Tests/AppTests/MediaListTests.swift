@@ -107,7 +107,9 @@ struct MediaListTests {
         let (plain, hd, matrix) = (id(list, Self.plain), id(list, Self.hd), id(list, Self.matrix))
         let rose = id(list, "Doctor.Who.2005.S01E01.720p.mkv")
         list.preferences.losers = .moveToFolder
-        try await settle { list.setAside[plain] != nil && list.better[matrix] != nil }
+        try await settle {
+            list.setAside[plain] != nil && list.better[matrix] != nil && list.status(hd) == .ready
+        }
         let duplicates = fixture.root.appending(path: "Duplicates")
         try FileManager.default.createDirectory(at: duplicates, withIntermediateDirectories: true)
         let before = tree(fixture.root)
