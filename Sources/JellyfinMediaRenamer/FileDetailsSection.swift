@@ -53,11 +53,17 @@ struct FileDetailsSection: View {
         case "Dynamic Range":
             return details.hdr.map { $0 ? "HDR" : "SDR" } ?? none
         case "Audio":
-            let tracks = details.audio.map { "\(channels($0.channels)) \(language($0.language))" }
+            // `5.1 · English`, or just `Stereo` when the track names no language.
+            let tracks = details.audio.map { track in
+                let parts = [channels(track.channels), language(track.language)].compactMap { $0 }
+                return parts.isEmpty ? "Unknown" : parts.joined(separator: " · ")
+            }
             return tracks.isEmpty ? none : tracks.joined(separator: "\n")
         case "Subtitles":
-            let languages = details.subtitles.map(language)
-            return languages.isEmpty ? none : languages.joined(separator: ", ")
+            // Each kind once: `English, English (Forced), English (SDH)`.
+            var seen = Set<String>()
+            let tracks = details.subtitles.map(subtitle).filter { seen.insert($0).inserted }
+            return tracks.isEmpty ? none : tracks.joined(separator: ", ")
         case "Runtime":
             guard let duration = details.duration else { return none }
             return Duration.seconds(duration).formatted(
@@ -73,19 +79,27 @@ struct FileDetailsSection: View {
         }
     }
 
-    private static func channels(_ count: Int?) -> String {
+    private static func channels(_ count: Int?) -> String? {
         switch count {
         case 1: "Mono"
         case 2: "Stereo"
         case 6: "5.1"
         case 8: "7.1"
         case let count?: "\(count) ch"
-        case nil: "Audio"
+        case nil: nil
         }
     }
 
-    /// `eng`, `en` and `en-AU` read as English; unknown codes stay as they are.
-    private static func language(_ code: String) -> String {
-        Locale.current.localizedString(forLanguageCode: code) ?? code
+    private static func subtitle(_ track: SubtitleTrack) -> String {
+        let name = language(track.language) ?? "Unknown"
+        if track.forced { return "\(name) (Forced)" }
+        if track.sdh { return "\(name) (SDH)" }
+        return name
+    }
+
+    /// `eng`, `en` and `en-AU` read as English; nil when the file names no language.
+    private static func language(_ code: String) -> String? {
+        guard !code.isEmpty, code != "und" else { return nil }
+        return Locale.current.localizedString(forLanguageCode: code) ?? code
     }
 }

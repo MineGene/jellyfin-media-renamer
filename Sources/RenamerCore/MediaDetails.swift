@@ -9,8 +9,8 @@ public struct MediaDetails: Equatable, Sendable {
     public var codec: String?
     public var hdr: Bool?
     public var audio: [AudioTrack] = []
-    /// Embedded subtitle tracks, then sidecar files; `und` when a file says no language.
-    public var subtitles: [String] = []
+    /// Embedded subtitle tracks, then sidecar files.
+    public var subtitles: [SubtitleTrack] = []
     public var duration: Double?
     public var size: Int64?
 
@@ -33,15 +33,19 @@ public struct MediaDetails: Equatable, Sendable {
         }
         let values = try? video.resourceValues(forKeys: [.fileSizeKey])
         details.size = values?.fileSize.map(Int64.init)
-        details.subtitles += sidecars.map { language(ofSidecar: $0, video: video) }
+        details.subtitles += sidecars.map { sidecar($0, video: video) }
         return details
     }
 
-    /// `Film.en.forced.srt` next to `Film.mkv` is `en`.
-    static func language(ofSidecar file: URL, video: URL) -> String {
+    /// `Film.en.forced.srt` next to `Film.mkv` is forced English; `Film.srt` has no language.
+    static func sidecar(_ file: URL, video: URL) -> SubtitleTrack {
         let base = video.deletingPathExtension().lastPathComponent
         let rest = file.deletingPathExtension().lastPathComponent.dropFirst(base.count)
-        return rest.split(separator: ".").first.map(String.init) ?? "und"
+        let tags = rest.lowercased().split(separator: ".")
+        let flags = ["forced", "sdh", "cc", "default"]
+        return SubtitleTrack(
+            language: tags.first { !flags.contains(String($0)) }.map(String.init) ?? "und",
+            forced: tags.contains("forced"), sdh: tags.contains("sdh") || tags.contains("cc"))
     }
 
     /// Codec display name for an MP4 four-character code or a Matroska codec ID.
@@ -84,7 +88,12 @@ public struct MediaDetails: Equatable, Sendable {
                 details.audio.append(
                     AudioTrack(channels: channels.map(Int.init), language: language))
             case .subtitle, .closedCaption:
-                details.subtitles.append(language)
+                let traits = (try? await track.load(.mediaCharacteristics)) ?? []
+                details.subtitles.append(
+                    SubtitleTrack(
+                        language: language, forced: traits.contains(.containsOnlyForcedSubtitles),
+                        sdh: track.mediaType == .closedCaption
+                            || traits.contains(.describesMusicAndSoundForAccessibility)))
             default: break
             }
         }
@@ -92,8 +101,23 @@ public struct MediaDetails: Equatable, Sendable {
     }
 }
 
+public struct SubtitleTrack: Equatable, Sendable {
+    /// ISO 639 or BCP 47 code; `und` when the file names none.
+    public var language: String
+    public var forced = false
+    /// Subtitles for the deaf and hard of hearing, or closed captions.
+    public var sdh = false
+
+    public init(language: String, forced: Bool = false, sdh: Bool = false) {
+        self.language = language
+        self.forced = forced
+        self.sdh = sdh
+    }
+}
+
 public struct AudioTrack: Equatable, Sendable {
     public var channels: Int?
+    /// ISO 639 or BCP 47 code; `und` when the file names none.
     public var language: String
 
     public init(channels: Int?, language: String) {
@@ -149,12 +173,20 @@ enum Matroska {
         var height: Int?
         var transfer: UInt64?
         var channels: Int?
+        var forced = false
+        var sdh = false
         for child in reader.children(of: entry) {
             switch child.id {
             case 0x83: type = reader.uint(child)
             case 0x86: codec = reader.string(child)
             case 0x22_B59C: legacy = reader.string(child)
             case 0x22_B59D: bcp47 = reader.string(child)
+            case 0x55AA: forced = reader.uint(child) == 1
+            case 0x55AB: sdh = reader.uint(child) == 1
+            case 0x536E:  // Name, often the only place that says Forced or SDH
+                let name = reader.string(child).lowercased()
+                forced = forced || name.contains("forced")
+                sdh = sdh || name.contains("sdh")
             case 0xE0:  // Video
                 for video in reader.children(of: child) {
                     if video.id == 0xB0 { width = Int(reader.uint(video)) }
@@ -181,7 +213,8 @@ enum Matroska {
             // PQ (16) and HLG (18) transfer functions are HDR.
             details.hdr = transfer == 16 || transfer == 18
         case 2: details.audio.append(AudioTrack(channels: channels, language: language))
-        case 17: details.subtitles.append(language)
+        case 17:
+            details.subtitles.append(SubtitleTrack(language: language, forced: forced, sdh: sdh))
         default: break
         }
     }

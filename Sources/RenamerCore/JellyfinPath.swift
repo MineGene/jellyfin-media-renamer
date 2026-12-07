@@ -40,7 +40,12 @@ public enum JellyfinPath {
         if let lastEpisode, lastEpisode > episode {
             name += String(format: "-E%02d", lastEpisode)
         }
-        let episodeTitle = sanitize(title ?? "")
+        // A trailing dot would double up with the extension: `W.W.D.D..mkv`.
+        var episodeTitle = sanitize(title ?? "")
+        while episodeTitle.hasSuffix(".") {
+            episodeTitle.removeLast()
+        }
+        episodeTitle = episodeTitle.trimmingCharacters(in: .whitespaces)
         if !episodeTitle.isEmpty {
             name += " \(episodeTitle)"
         }
