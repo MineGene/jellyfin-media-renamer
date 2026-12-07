@@ -111,8 +111,8 @@ struct MainView: View {
                     isPresented: $askingAccess, allowedContentTypes: [.folder],
                     allowsMultipleSelection: false
                 ) { result in
-                    if case .success(let urls) = result {
-                        urls.forEach { _ = $0.startAccessingSecurityScopedResource() }
+                    for url in (try? result.get()) ?? [] {
+                        _ = url.startAccessingSecurityScopedResource()
                     }
                     finishApply()
                 } onCancellation: {
