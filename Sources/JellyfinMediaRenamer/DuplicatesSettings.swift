@@ -17,6 +17,7 @@ struct DuplicatesSettings: View {
             Section {
                 ForEach(preferences.rules) { $entry in
                     Toggle(entry.rule.title, isOn: $entry.enabled)
+                        .toggleStyle(.checkbox)
                 }
                 .onMove { preferences.wrappedValue.rules.move(fromOffsets: $0, toOffset: $1) }
             } header: {
