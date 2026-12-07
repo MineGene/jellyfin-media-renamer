@@ -273,6 +273,8 @@ final class MediaList {
         if let undoManager, !removed.isEmpty {
             let batch = mover
             let name = "Apply \(moved) \(moved == 1 ? "File" : "Files")"
+            undoManager.beginUndoGrouping()
+            defer { undoManager.endUndoGrouping() }
             undoManager.registerUndo(withTarget: self) { list in
                 list.undo(batch, removed, aside, replaced)
                 undoManager.registerUndo(withTarget: list) {
