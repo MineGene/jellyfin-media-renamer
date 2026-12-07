@@ -61,6 +61,23 @@ struct MediaListTests {
         #expect(list.rows.contains { $0.newName == "Doctor Who (1963) S01E01.mkv" })
     }
 
+    @Test func comparesCopies() async throws {
+        let (list, _) = try await loaded()
+        let ids = Dictionary(uniqueKeysWithValues: list.rows.map { ($0.name, $0.id) })
+        let plain = try #require(ids["Doctor Who (2005) S01E02.mkv"])
+        let hd = try #require(ids["doctor.who.2005.s01e02.1080p.mkv"])
+        let matrix = try #require(ids["The.Matrix.1999.1080p.mkv"])
+        #expect(list.copies(of: plain) == [plain, hd])
+        let library = try #require(list.copies(of: matrix).last)
+        #expect(library.lastPathComponent == "The Matrix (1999) [tmdbid-603].mkv")
+        #expect(FileManager.default.fileExists(atPath: library.path))
+        await list.loadDetails([matrix, library])
+        #expect(list.details[library]?.size == 0)
+        #expect(list.details[matrix]?.codec == nil)
+        list.clear()
+        #expect(list.details.isEmpty)
+    }
+
     static let files = [
         "Doctor.Who.2005.S01E01.720p.mkv", "Doctor Who (2005) S01E02.mkv",
         "doctor.who.2005.s01e02.1080p.mkv", "The.Matrix.1999.1080p.mkv",

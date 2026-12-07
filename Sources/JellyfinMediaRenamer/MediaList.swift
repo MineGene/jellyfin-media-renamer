@@ -17,6 +17,8 @@ final class MediaList {
     private(set) var conflicts: [URL: Collision] = [:]
     /// Version labels the project owner chose with Keep Both.
     private(set) var versions: [URL: String] = [:]
+    /// File details for the inspector, read on demand; memory only.
+    private(set) var details: [URL: MediaDetails] = [:]
     private var movies: URL?
     private var shows: URL?
     private var conflictCheck = 0
@@ -105,6 +107,7 @@ final class MediaList {
         matches.removeAll()
         conflicts.removeAll()
         versions.removeAll()
+        details.removeAll()
         matching = 0
         generation += 1
     }
@@ -149,6 +152,32 @@ final class MediaList {
         Task {
             let results = await matcher.match(group.items, to: title, alternatives: alternatives)
             receive(results, generation: generation)
+        }
+    }
+
+    /// The video and the files it clashes with: listed duplicates or the copy in the library.
+    func copies(of id: URL) -> [URL] {
+        switch conflicts[id] {
+        case .duplicate(let others):
+            return [id] + others
+        case .inLibrary(let name):
+            guard case .matched(let match) = matches[id], let path = plannedPath(id),
+                let root = match.isEpisode ? shows : movies
+            else { return [id] }
+            let folder = (path as NSString).deletingLastPathComponent
+            return [id, root.appending(path: folder).appending(path: name)]
+        case nil:
+            return [id]
+        }
+    }
+
+    /// Reads details of files not read yet, with their subtitle sidecars.
+    func loadDetails(_ urls: [URL]) async {
+        for url in urls where details[url] == nil {
+            let siblings = try? FileManager.default.contentsOfDirectory(
+                at: url.deletingLastPathComponent(), includingPropertiesForKeys: nil)
+            let subtitles = Sidecars.matching(url, among: siblings ?? [])
+            details[url] = await MediaDetails.read(url, sidecars: subtitles)
         }
     }
 
