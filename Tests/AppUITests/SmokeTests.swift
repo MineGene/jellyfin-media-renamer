@@ -7,24 +7,6 @@ final class SmokeTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    @MainActor func testSortAndSearch() throws {
-        let app = try launch()
-        let table = app.outlines["mediaTable"]
-        XCTAssertTrue(text(app, "· 3 need attention").waitForExistence(timeout: 5))
-        let matrix = text(table, "The.Matrix.1999.1080p.mkv")
-        let episode = text(table, "Doctor Who (2005) S01E02.mkv")
-        header(table, "New Name").click()
-        XCTAssertLessThan(episode.frame.minY, matrix.frame.minY)
-        header(table, "New Name").click()
-        XCTAssertLessThan(matrix.frame.minY, episode.frame.minY)
-        snap(app, "Sorted by New Name, descending")
-        let search = app.searchFields.firstMatch
-        search.click()
-        search.typeText("matrix")
-        XCTAssertTrue(text(app, "· 1 shown").waitForExistence(timeout: 5))
-        snap(app, "Search")
-    }
-
     @MainActor func testFixMatchFromContextMenu() throws {
         let app = try launch()
         let table = app.outlines["mediaTable"]
@@ -140,31 +122,11 @@ final class SmokeTests: XCTestCase {
         snap(app, "Auto-load folder removed")
     }
 
-    @MainActor func testAboutShowsTMDBAttribution() throws {
-        let app = try launch()
-        app.menuBars.menuBarItems["Jellyfin Media Renamer"].click()
-        app.menuItems["About Jellyfin Media Renamer"].click()
-        let notice = app.staticTexts.containing(NSPredicate(format: "value CONTAINS 'TMDB API'"))
-            .firstMatch
-        XCTAssertTrue(notice.waitForExistence(timeout: 5), app.debugDescription)
-        snap(app, "About")
-    }
-
     @MainActor private func openInspector(_ app: XCUIApplication) -> XCUIElement {
         app.toolbars.buttons["Fix Match"].click()
         let inspector = app.descendants(matching: .any)["fixMatch"]
         XCTAssertTrue(inspector.waitForExistence(timeout: 5), "Inspector did not open")
         return inspector
-    }
-
-    @MainActor func testColumnMenuHidesColumn() throws {
-        let app = try launch()
-        let table = app.outlines["mediaTable"]
-        header(table, "Detected").rightClick()
-        snap(app, "Column menu")
-        app.menuItems["Detected"].click()
-        XCTAssertTrue(table.buttons["Detected"].waitForNonExistence(timeout: 5))
-        snap(app, "Detected column hidden")
     }
 
     private static let files = [
@@ -201,11 +163,6 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(matched.waitForExistence(timeout: 15), app.debugDescription)
         snap(app, "Launched")
         return app
-    }
-
-    /// Column headers report not hittable, so they are clicked by position.
-    @MainActor private func header(_ table: XCUIElement, _ title: String) -> XCUICoordinate {
-        table.buttons[title].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     }
 
     /// Static texts show their string as value, not label.

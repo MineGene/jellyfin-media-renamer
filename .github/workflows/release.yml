@@ -10,7 +10,6 @@ on:
       - '.gitignore'
       - 'docs/**'
       - '.claude/**'
-      - '.github/dependabot.yml'
 
 permissions:
   contents: write
