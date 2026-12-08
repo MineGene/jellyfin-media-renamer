@@ -11,15 +11,12 @@ struct MainView: View {
     @State private var dropTargeted = false
     @State private var query = ""
     @State private var fixing = false
-    @State private var autosize: Any?
     /// Rows waiting for Apply while the folder access panel is open; nil means all.
     @State private var applying: Set<URL>?
     @State private var accessFolder: URL?
     @State private var askingAccess = false
     @State private var window: NSWindow?
     @Environment(\.undoManager) private var undoManager
-    /// Hidden, reordered and resized columns, kept across launches.
-    @AppStorage("tableColumns") private var savedColumns = Data()
     @AppStorage(CopyPreferences.key) private var duplicateSettings = Data()
 
     var body: some View {
@@ -73,11 +70,7 @@ struct MainView: View {
             .onAppear {
                 list.note = { library.note($0) }
                 if !library.autoLoad.isEmpty { add(library.autoLoad) }
-                autosize = ColumnAutosize.install { [list] title in
-                    MainView.contentWidth(of: title, in: list)
-                }
             }
-            .onDisappear { ColumnAutosize.remove(autosize) }
             .onReceive(NotificationCenter.default.publisher(for: .tmdbTokenChanged)) { _ in
                 list.tokenChanged(movies: library.folders[.movies], shows: library.folders[.shows])
             }
@@ -139,7 +132,7 @@ struct MainView: View {
         }
         let rows = list.rows(matching: "")
         let sections = rows.contains { list.status($0.id).needsAttention } ? 2 : 1
-        let height = 28 + 44 + 16 + CGFloat(sections * 32 + rows.count * 24)
+        let height = 44 + 16 + CGFloat(sections * 32 + rows.count * 50)
         // After the layout switches from the drop zone, so its fixed size no longer applies.
         Task { @MainActor in WindowFit.grow(window, contentHeight: height, minWidth: 900) }
     }
@@ -173,52 +166,22 @@ struct MainView: View {
         selection.removeAll()
     }
 
-    /// Needs Attention (only when non-empty) above Ready; set-aside duplicates leave the table.
-    /// Full-width style so the last column reaches the window edge, like Activity Monitor.
+    /// Needs Attention (only when non-empty) above Ready, sorted by new path; set-aside
+    /// duplicates leave the list. Two-line rows like Mail's message list (docs/UX.md §4).
     private func table(_ rows: [Row]) -> some View {
         let attention = rows.filter { list.status($0.id).needsAttention }
-        let ready = rows.filter { list.status($0.id) == .ready }
-        return Table(
-            of: Row.self, selection: $selection, sortOrder: $list.sortOrder,
-            columnCustomization: columns
-        ) {
-            TableColumn("") { row in
-                Toggle("Apply", isOn: ticked(row.id))
-                    .toggleStyle(.checkbox)
-                    .labelsHidden()
-                    .disabled(list.status(row.id) != .ready)
-                    .accessibilityIdentifier("tick")
-            }
-            .width(20)
-            .customizationID("tick")
-            .disabledCustomizationBehavior(.visibility)
-            TableColumn("Current Name", value: \.name, comparator: .localizedStandard) { row in
-                Text(row.name).help(row.item.video.path)
-            }
-            .customizationID("name")
-            .disabledCustomizationBehavior(.visibility)
-            TableColumn("Detected", value: \.detected, comparator: .localizedStandard) { row in
-                Text(row.detected)
-            }
-            .customizationID("detected")
-            TableColumn("Subtitles", value: \.subtitleCount) { row in
-                Text(row.subtitleCount, format: .number)
-                    .help(row.item.subtitles.map(\.lastPathComponent).joined(separator: "\n"))
-            }
-            .width(min: 60, ideal: 70, max: 90)
-            .customizationID("subtitles")
-            TableColumn("New Name", value: \.newName, comparator: .localizedStandard) { row in
-                newName(row)
-            }
-            .customizationID("newName")
-        } rows: {
+        let ready = rows.filter { list.status($0.id) == .ready }.sorted {
+            (list.plannedPath($0.id) ?? "")
+                .localizedStandardCompare(list.plannedPath($1.id) ?? "") == .orderedAscending
+        }
+        return List(selection: $selection) {
             if !attention.isEmpty {
                 Section("Needs Attention (\(attention.count))") {
-                    ForEach(attention) { TableRow($0) }
+                    ForEach(attention, content: rowView)
                 }
             }
             Section {
-                ForEach(ready) { TableRow($0) }
+                ForEach(ready, content: rowView)
             } header: {
                 Toggle(sources: ready.map { ticked($0.id) }, isOn: \.self) {
                     Text("Ready (\(ready.count))")
@@ -227,7 +190,7 @@ struct MainView: View {
                 .accessibilityIdentifier("tickReady")
             }
         }
-        .tableStyle(.bordered(alternatesRowBackgrounds: true))
+        .listStyle(.inset(alternatesRowBackgrounds: true))
         .accessibilityIdentifier("mediaTable")
         .contextMenu(forSelectionType: Row.ID.self) { ids in
             Button("Fix Match…") { fix(ids) }
@@ -244,39 +207,38 @@ struct MainView: View {
         }
     }
 
+    /// Checkbox, poster, new name in bold and the current name in grey below.
+    private func rowView(_ row: Row) -> some View {
+        HStack(spacing: 10) {
+            Toggle("Apply", isOn: ticked(row.id))
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .disabled(list.status(row.id) != .ready)
+                .accessibilityIdentifier("tick")
+            Poster(url: poster(row.id))
+            VStack(alignment: .leading, spacing: 2) {
+                newName(row)
+                    .fontWeight(.semibold)
+                Text(row.name)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .help(row.item.video.path)
+            }
+            .lineLimit(1)
+            .truncationMode(.middle)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func poster(_ id: URL) -> URL? {
+        if case .matched(let match) = list.matches[id] { match.title.posterURL } else { nil }
+    }
+
     /// Selects the clicked rows and shows the inspector. Presenting while the context menu is
     /// still closing was dropped, so it waits for the next run loop turn.
     private func fix(_ ids: Set<Row.ID>) {
         selection = ids
         Task { @MainActor in fixing = true }
-    }
-
-    /// Column layout from AppStorage; the header's context menu shows and hides columns.
-    private var columns: Binding<TableColumnCustomization<Row>> {
-        Binding {
-            (try? JSONDecoder().decode(TableColumnCustomization<Row>.self, from: savedColumns))
-                ?? TableColumnCustomization()
-        } set: {
-            savedColumns = (try? JSONEncoder().encode($0)) ?? Data()
-        }
-    }
-
-    /// Widest text of a column, for double-click autosize on the header divider.
-    private static func contentWidth(of title: String, in list: MediaList) -> CGFloat? {
-        let width = ColumnAutosize.textWidth
-        let rows = list.rows
-        switch title {
-        case "Current Name": return rows.map { width($0.name) }.max()
-        case "Detected": return rows.map { width($0.detected) }.max()
-        case "Subtitles": return rows.map { width(String($0.subtitleCount)) }.max()
-        case "New Name":
-            // Needs Attention rows show a warning symbol and the reason.
-            return rows.map { row in
-                if case .attention(let reason) = list.status(row.id) { return width(reason) + 22 }
-                return width(row.newName.isEmpty ? "Not matched yet" : row.newName)
-            }.max()
-        default: return nil
-        }
     }
 
     /// Ready rows show the Jellyfin name (full library path on hover); Needs Attention rows

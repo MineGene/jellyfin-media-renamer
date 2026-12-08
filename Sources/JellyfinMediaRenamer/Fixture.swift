@@ -25,8 +25,6 @@ struct Fixture {
             try JSONSerialization.data(withJSONObject: $0)
         }
         try self.init(files: object["files"] as? [String] ?? [], tmdb: tmdb)
-        // Each run starts with the default table columns.
-        UserDefaults.standard.removeObject(forKey: "tableColumns")
     }
 
     init(files: [String], tmdb: [String: Data]) throws {
