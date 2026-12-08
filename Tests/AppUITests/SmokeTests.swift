@@ -58,7 +58,7 @@ final class SmokeTests: XCTestCase {
         let table = app.outlines["mediaTable"]
         XCTAssertTrue(text(app, "· 3 need attention").waitForExistence(timeout: 5))
         let rose = text(table, "Doctor Who (2005) S01E01 Rose.mkv")
-        app.toolbars.buttons["Apply All"].click()
+        app.toolbars.buttons["apply"].click()
         XCTAssertTrue(text(app, "Moved 1 file").waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(rose.waitForNonExistence(timeout: 5))
         snap(app, "Applied")
@@ -94,20 +94,25 @@ final class SmokeTests: XCTestCase {
         snap(app, "Drop zone after Clear")
     }
 
-    /// Apply is a visible toolbar button and a File menu item, titled by the selection.
-    @MainActor func testApplyInToolbarAndFileMenu() throws {
+    /// Apply is a visible toolbar button and a File menu item; checkboxes decide what it moves.
+    @MainActor func testApplyFollowsCheckboxes() throws {
         let app = try launch()
         let table = app.outlines["mediaTable"]
         let apply = app.toolbars.buttons["apply"]
         XCTAssertTrue(apply.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(apply.isHittable, "Apply is not visible in the toolbar")
-        XCTAssertEqual(apply.label, "Apply All")
-        assertFileMenu(app, has: "Apply All")
-        text(table, "Doctor Who (2005) S01E01 Rose.mkv").click()
-        XCTAssertEqual(apply.label, "Apply Selected")
-        XCTAssertTrue(apply.isHittable, "Apply Selected is not visible in the toolbar")
-        snap(app, "Apply Selected")
-        assertFileMenu(app, has: "Apply Selected")
+        XCTAssertEqual(apply.label, "Apply")
+        assertFileMenu(app, has: "Apply")
+        XCTAssertTrue(text(app, "1 file ready").exists, app.debugDescription)
+        let box = table.checkBoxes["tickReady"].firstMatch
+        XCTAssertTrue(box.exists, table.debugDescription)
+        box.click()
+        XCTAssertTrue(text(app, "0 files ready").waitForExistence(timeout: 5))
+        XCTAssertFalse(apply.isEnabled, "Apply is enabled with nothing ticked")
+        snap(app, "Nothing ticked")
+        box.click()
+        XCTAssertTrue(text(app, "1 file ready").waitForExistence(timeout: 5))
+        XCTAssertTrue(apply.isEnabled)
     }
 
     @MainActor private func assertFileMenu(_ app: XCUIApplication, has title: String) {

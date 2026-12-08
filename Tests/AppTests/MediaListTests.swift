@@ -171,6 +171,25 @@ struct MediaListTests {
         #expect(tree(fixture.root) == before)
     }
 
+    @Test func untickedRowStaysOnApply() async throws {
+        let (list, _) = try await loaded()
+        let (plain, hd, matrix) = (id(list, Self.plain), id(list, Self.hd), id(list, Self.matrix))
+        let rose = id(list, "Doctor.Who.2005.S01E01.720p.mkv")
+        try await settle {
+            list.setAside[plain] != nil && list.better[matrix] != nil && list.status(hd) == .ready
+        }
+        #expect(list.isTicked(rose))
+        #expect(!list.isTicked(matrix))
+        list.tick([rose], false)
+        #expect(list.applicable(nil).map(\.id) == [hd])
+        list.apply(nil, duplicates: nil, undoManager: nil)
+        #expect(list.result == "Moved 1 file")
+        #expect(FileManager.default.fileExists(atPath: rose.path))
+        #expect(list.rows.contains { $0.id == rose })
+        list.tick([rose], true)
+        #expect(list.applicable(nil).map(\.id) == [rose])
+    }
+
     @Test func failedMoveNeedsAttention() async throws {
         let (list, fixture) = try await loaded()
         let rose = id(list, "Doctor.Who.2005.S01E01.720p.mkv")

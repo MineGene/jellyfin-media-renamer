@@ -67,13 +67,13 @@ struct AboutCommand: Commands {
     }
 }
 
-/// File > Apply All / Apply Selected (⌘Return), for the main window's Apply button.
+/// File > Apply (⌘Return), for the main window's Apply button.
 struct ApplyCommands: Commands {
     @FocusedValue(\.apply) private var apply
 
     var body: some Commands {
         CommandGroup(after: .saveItem) {
-            Button(apply?.title ?? "Apply All") { apply?.perform() }
+            Button("Apply") { apply?.perform() }
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(apply?.enabled != true)
         }
@@ -81,7 +81,6 @@ struct ApplyCommands: Commands {
 }
 
 struct ApplyAction {
-    var title: String
     var enabled: Bool
     var perform: @MainActor () -> Void
 }

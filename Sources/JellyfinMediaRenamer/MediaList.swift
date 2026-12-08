@@ -32,6 +32,8 @@ final class MediaList {
     private(set) var restored: Set<URL> = []
     /// What the last Apply or Undo did, for the bottom bar.
     private(set) var result: String?
+    /// Ready rows the project owner unticked; Apply leaves them in place.
+    private(set) var unticked: Set<URL> = []
     /// Settings > Duplicates; a change picks again, except copies the project owner chose.
     var preferences = CopyPreferences() {
         didSet {
@@ -102,6 +104,7 @@ final class MediaList {
 
     func remove(_ ids: Set<URL>) {
         rows.removeAll { ids.contains($0.id) }
+        unticked.subtract(ids)
         setAside = setAside.filter { !ids.contains($0.key) && !ids.contains($0.value.url) }
         replacing.subtract(ids)
         failures = failures.filter { !ids.contains($0.key) }
@@ -185,14 +188,24 @@ final class MediaList {
         better.removeAll()
         replacing.removeAll()
         failures.removeAll()
+        unticked.removeAll()
         result = nil
         matching = 0
         generation += 1
     }
 
-    /// Ready rows among `ids`, or all Ready rows when `ids` is nil.
+    /// Ticked rows among `ids`, or all ticked rows when `ids` is nil.
     func applicable(_ ids: Set<URL>?) -> [Row] {
-        rows.filter { (ids?.contains($0.id) ?? true) && status($0.id) == .ready }
+        rows.filter { (ids?.contains($0.id) ?? true) && isTicked($0.id) }
+    }
+
+    /// Ready rows start ticked; Needs Attention rows can't be ticked until fixed.
+    func isTicked(_ id: URL) -> Bool {
+        status(id) == .ready && !unticked.contains(id)
+    }
+
+    func tick(_ ids: some Sequence<URL>, _ on: Bool) {
+        if on { unticked.subtract(ids) } else { unticked.formUnion(ids) }
     }
 
     /// The common parent of `rows`' folders that the sandbox can't list (single dropped files),
@@ -464,7 +477,8 @@ final class MediaList {
     }
 
     private func row(_ item: MediaItem) -> Row {
-        Row(item: item, newName: newName(item.id))
+        let size = try? item.video.resourceValues(forKeys: [.fileSizeKey]).fileSize
+        return Row(item: item, newName: newName(item.id), size: Int64(size ?? 0))
     }
 
     /// Where the row goes, relative to the Movies or Shows folder, with any chosen version.
@@ -592,6 +606,7 @@ final class MediaList {
 struct Row: Identifiable {
     var item: MediaItem
     var newName = ""
+    var size: Int64 = 0
 
     var id: URL { item.id }
     var name: String { item.name }

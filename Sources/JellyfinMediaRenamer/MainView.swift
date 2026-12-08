@@ -104,6 +104,7 @@ struct MainView: View {
                     }
                 }
                 .frame(minWidth: 640, maxWidth: .infinity, minHeight: 400, maxHeight: .infinity)
+                .safeAreaInset(edge: .top, spacing: 0) { summary }
                 .safeAreaInset(edge: .bottom, spacing: 0) { statusBar(shown: rows.count) }
                 .searchable(text: $query, placement: .toolbar)
                 // Single dropped files: the sandbox needs their folder to find subtitles.
@@ -138,19 +139,21 @@ struct MainView: View {
         }
         let rows = list.rows(matching: "")
         let sections = rows.contains { list.status($0.id).needsAttention } ? 2 : 1
-        let height = 28 + 30 + 16 + CGFloat(sections * 32 + rows.count * 24)
+        let height = 28 + 44 + 16 + CGFloat(sections * 32 + rows.count * 24)
         // After the layout switches from the drop zone, so its fixed size no longer applies.
         Task { @MainActor in WindowFit.grow(window, contentHeight: height, minWidth: 900) }
     }
 
-    /// Apply All with nothing Ready selected, Apply Selected otherwise (like Photos Import).
+    /// Moves the ticked rows; selection only drives the inspector.
     private var applyAction: ApplyAction {
-        let selected = selection.filter { list.status($0) == .ready }
-        return ApplyAction(
-            title: selected.isEmpty ? "Apply All" : "Apply Selected",
-            enabled: !list.applicable(selected.isEmpty ? nil : selected).isEmpty
-        ) {
-            apply(selected.isEmpty ? nil : selected)
+        ApplyAction(enabled: !list.applicable(nil).isEmpty) { apply(nil) }
+    }
+
+    private func ticked(_ id: URL) -> Binding<Bool> {
+        Binding {
+            list.isTicked(id)
+        } set: {
+            list.tick([id], $0)
         }
     }
 
@@ -179,6 +182,16 @@ struct MainView: View {
             of: Row.self, selection: $selection, sortOrder: $list.sortOrder,
             columnCustomization: columns
         ) {
+            TableColumn("") { row in
+                Toggle("Apply", isOn: ticked(row.id))
+                    .toggleStyle(.checkbox)
+                    .labelsHidden()
+                    .disabled(list.status(row.id) != .ready)
+                    .accessibilityIdentifier("tick")
+            }
+            .width(20)
+            .customizationID("tick")
+            .disabledCustomizationBehavior(.visibility)
             TableColumn("Current Name", value: \.name, comparator: .localizedStandard) { row in
                 Text(row.name).help(row.item.video.path)
             }
@@ -204,8 +217,14 @@ struct MainView: View {
                     ForEach(attention) { TableRow($0) }
                 }
             }
-            Section("Ready (\(ready.count))") {
+            Section {
                 ForEach(ready) { TableRow($0) }
+            } header: {
+                Toggle(sources: ready.map { ticked($0.id) }, isOn: \.self) {
+                    Text("Ready (\(ready.count))")
+                }
+                .toggleStyle(.checkbox)
+                .accessibilityIdentifier("tickReady")
             }
         }
         .tableStyle(.bordered(alternatesRowBackgrounds: true))
@@ -278,49 +297,68 @@ struct MainView: View {
         }
     }
 
-    private func statusBar(shown: Int) -> some View {
-        HStack {
+    /// What Apply will do, above the list, like AppCleaner's "10 files were found · 24.8 MB".
+    private var summary: some View {
+        let ticked = list.applicable(nil)
+        let statuses = list.rows.map { list.status($0.id) }
+        let attention = statuses.count(where: \.needsAttention)
+        return HStack(spacing: 6) {
             if let result = list.result {
                 Text(result)
                     .accessibilityIdentifier("result")
-                Divider().frame(height: 12)
+                Divider().frame(height: 14)
             }
-            if let problem = list.tokenProblem {
-                Label(
-                    problem == .missing
-                        ? "Add your TMDB token in Settings to match files."
-                        : "TMDB rejected the token. Check it in Settings.",
-                    systemImage: "exclamationmark.triangle.fill"
-                )
+            Text("\(ticked.count) \(ticked.count == 1 ? "file" : "files") ready")
                 .foregroundStyle(.primary)
-                SettingsLink { Text("Open Settings…") }
-                Divider().frame(height: 12)
-            }
-            let statuses = list.rows.map { list.status($0.id) }
-            Text("\(statuses.count { $0 == .ready }) ready")
                 .accessibilityIdentifier("summary")
-            let attention = statuses.count(where: \.needsAttention)
+            Text("·")
+            Text(ticked.reduce(0) { $0 + $1.size }, format: .byteCount(style: .file))
+                .foregroundStyle(.tint)
             if attention > 0 {
                 Text("· \(attention) need attention")
                     .accessibilityIdentifier("attention")
             }
-            Text("· \(list.unchanged.count) already in place")
-            if shown < statuses.count(where: { $0 != .setAside }) {
-                Text("· \(shown) shown")
-            }
-            if !selection.isEmpty {
-                Text("· \(selection.count) selected")
+            if !list.unchanged.isEmpty {
+                Text("· \(list.unchanged.count) already in place")
             }
             Spacer()
-            if list.scanning > 0 || list.matching > 0 {
-                ProgressView().controlSize(.small)
-            }
         }
-        .font(.callout)
+        .font(.title3)
         .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(.bar)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    /// Progress and problems only; hidden when there is nothing to say (docs/UX.md §4).
+    @ViewBuilder private func statusBar(shown: Int) -> some View {
+        let busy = list.scanning > 0 || list.matching > 0
+        let filtered = shown < list.rows(matching: "").count
+        if busy || filtered || list.tokenProblem != nil {
+            HStack {
+                if let problem = list.tokenProblem {
+                    Label(
+                        problem == .missing
+                            ? "Add your TMDB token in Settings to match files."
+                            : "TMDB rejected the token. Check it in Settings.",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .foregroundStyle(.primary)
+                    SettingsLink { Text("Open Settings…") }
+                }
+                if filtered {
+                    Text("\(shown) shown")
+                }
+                Spacer()
+                if busy {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(.bar)
+        }
     }
 
     private func add(_ urls: [URL]) {
@@ -355,10 +393,10 @@ struct MainView: View {
         }
         ToolbarItem {
             let action = applyAction
-            Button(action.title, action: action.perform)
+            Button("Apply", action: action.perform)
                 .buttonStyle(.borderedProminent)
                 .disabled(!action.enabled)
-                .help("Move the Ready files into your library (⌘Return)")
+                .help("Move the ticked files into your library (⌘Return)")
                 .accessibilityIdentifier("apply")
         }
     }
