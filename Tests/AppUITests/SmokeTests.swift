@@ -89,6 +89,33 @@ final class SmokeTests: XCTestCase {
         snap(app, "Undone")
     }
 
+    /// Apply is a visible toolbar button and a File menu item, titled by the selection.
+    @MainActor func testApplyInToolbarAndFileMenu() throws {
+        let app = try launch()
+        let table = app.outlines["mediaTable"]
+        let apply = app.toolbars.buttons["apply"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(apply.isHittable, "Apply is not visible in the toolbar")
+        XCTAssertEqual(apply.label, "Apply All")
+        assertFileMenu(app, has: "Apply All")
+        text(table, "Doctor Who (2005) S01E01 Rose.mkv").click()
+        XCTAssertEqual(apply.label, "Apply Selected")
+        XCTAssertTrue(apply.isHittable, "Apply Selected is not visible in the toolbar")
+        snap(app, "Apply Selected")
+        assertFileMenu(app, has: "Apply Selected")
+    }
+
+    @MainActor private func assertFileMenu(_ app: XCUIApplication, has title: String) {
+        let file = app.menuBars.menuBarItems["File"]
+        XCTAssertTrue(file.exists, "No File menu: \(app.menuBars.firstMatch.debugDescription)")
+        file.click()
+        let item = file.menuItems[title]
+        XCTAssertTrue(item.waitForExistence(timeout: 5), file.debugDescription)
+        XCTAssertTrue(item.isEnabled, "File > \(title) is disabled")
+        snap(app, "File > \(title)")
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
     @MainActor func testDuplicatesSettings() throws {
         let app = try launch()
         app.typeKey(",", modifierFlags: .command)
