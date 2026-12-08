@@ -38,6 +38,15 @@ struct FixMatchView: View {
             Section("Detected") {
                 LabeledContent("Title", value: group.title.isEmpty ? "Unknown" : group.title)
                 LabeledContent("Files", value: group.items.count, format: .number)
+                let picked = group.items.filter { selection.contains($0.id) }
+                if picked.count == 1, let item = picked.first {
+                    LabeledContent("From Name", value: item.detected)
+                    LabeledContent("Subtitles") {
+                        let names = item.subtitles.map(\.lastPathComponent)
+                        Text(names.isEmpty ? "None" : names.joined(separator: "\n"))
+                            .textSelection(.enabled)
+                    }
+                }
             }
             if selection.count == 1, let id = selection.first {
                 FileDetailsSection(list: list, id: id)
@@ -135,7 +144,7 @@ struct FixMatchView: View {
 }
 
 /// Small poster thumbnail from TMDB, with a placeholder while loading or when there is none.
-private struct Poster: View {
+struct Poster: View {
     let url: URL?
 
     var body: some View {
