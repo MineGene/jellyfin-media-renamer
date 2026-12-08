@@ -16,7 +16,8 @@ struct JellyfinMediaRenamerApp: App {
             MainView()
                 .environment(library)
         }
-        .defaultSize(width: 900, height: 600)
+        // The drop zone has a fixed size; the list sets only a minimum (docs/UX.md §1).
+        .windowResizability(.contentSize)
         .commands {
             AboutCommand()
             ApplyCommands()

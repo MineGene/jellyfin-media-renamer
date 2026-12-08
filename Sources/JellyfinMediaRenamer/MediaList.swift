@@ -80,6 +80,7 @@ final class MediaList {
         self.movies = movies
         self.shows = shows
         let known = Set(rows.map(\.id) + unchanged.map(\.id))
+        result = nil
         scanning += 1
         Task {
             let start = ContinuousClock.now
