@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The small window shown while the list is empty: one dashed drop target, like AppCleaner.
-/// After Apply it confirms the move and offers Undo (docs/UX.md §1, §7, §9).
+/// After Apply it confirms the move and offers Undo (.claude/UX.md).
 struct DropZone: View {
     let list: MediaList
     var targeted: Bool
