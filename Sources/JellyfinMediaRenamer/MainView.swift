@@ -393,10 +393,10 @@ struct MainView: View {
         }
         ToolbarItem {
             let action = applyAction
-            Button(action.title, action: action.perform)
+            Button("Apply", action: action.perform)
                 .buttonStyle(.borderedProminent)
                 .disabled(!action.enabled)
-                .help("Move the Ready files into your library (⌘Return)")
+                .help("Move the ticked files into your library (⌘Return)")
                 .accessibilityIdentifier("apply")
         }
     }
