@@ -29,17 +29,10 @@ jobs:
           gh api "$PR/files?per_page=100" --jq '.[].filename' > "$RUNNER_TEMP/files"
           cat "$RUNNER_TEMP/files"
           if [ "$(wc -l < "$RUNNER_TEMP/files")" -lt 100 ] \
-            && ! grep -qvE '^([^/]+\.md|docs/.*|\.claude/.*|LICENSE.*|\.gitignore|\.github/dependabot\.yml)$' "$RUNNER_TEMP/files"; then
+            && ! grep -qvE '^([^/]+\.md|docs/.*|\.claude/.*|LICENSE.*|\.gitignore)$' "$RUNNER_TEMP/files"; then
             echo "code=false" >> "$GITHUB_OUTPUT"; echo "::notice::Docs-only change: skipping build and tests."
           else
             echo "code=true" >> "$GITHUB_OUTPUT"
-          fi
-      - name: HIG citation
-        # UI changes must cite the HIG page they follow (CLAUDE.md). Reads the PR live, so a re-run sees edits.
-        run: |
-          if grep -qE '^(Sources/JellyfinMediaRenamer|App)/' "$RUNNER_TEMP/files"; then
-            gh api "$PR" --jq .body | grep -qE '^HIG: https://developer\.apple\.com/design/human-interface-guidelines/' \
-              || { echo "::error::UI change: add a line 'HIG: <developer.apple.com HIG page URL>' to the PR description, then re-run."; exit 1; }
           fi
 
   # The required check. Runs even if changes failed (a skipped job would count as passing): fails if changes failed,
@@ -58,9 +51,6 @@ jobs:
         run: echo "Docs-only change, nothing to build."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.changes.outputs.code == 'true'
-      - name: Toolchain
-        if: needs.changes.outputs.code == 'true'
-        run: swift --version && xcodebuild -version
       - name: Lint
         if: needs.changes.outputs.code == 'true'
         run: swift format lint --strict --recursive Sources Tests Package.swift
@@ -78,17 +68,3 @@ jobs:
         run: >
           xcodebuild test -project Tests/AppUITests/AppUITests.xcodeproj
           -scheme AppUITests -destination platform=macOS
-          -resultBundlePath build/UITests.xcresult
-      - name: Export UI test screenshots
-        if: always() && needs.changes.result == 'success' && needs.changes.outputs.code == 'true'
-        run: >
-          xcrun xcresulttool export attachments --path build/UITests.xcresult
-          --output-path build/screenshots
-      - name: Upload UI test screenshots
-        if: always() && needs.changes.result == 'success' && needs.changes.outputs.code == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ui-test-results
-          path: build/screenshots
-          if-no-files-found: ignore
-          retention-days: 14

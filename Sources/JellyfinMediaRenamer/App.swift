@@ -7,7 +7,7 @@ struct JellyfinMediaRenamerApp: App {
     @State private var library = Library()
 
     init() {
-        // Poster thumbnails are cached in memory only: no disk caches (CLAUDE.md scope).
+        // Poster thumbnails are cached in memory only: no disk caches (.claude/CLAUDE.md scope).
         URLCache.shared = URLCache(memoryCapacity: 32 << 20, diskCapacity: 0)
     }
 
