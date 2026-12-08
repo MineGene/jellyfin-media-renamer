@@ -21,7 +21,7 @@ final class SmokeTests: XCTestCase {
         let search = app.searchFields.firstMatch
         search.click()
         search.typeText("matrix")
-        XCTAssertTrue(text(app, "· 1 shown").waitForExistence(timeout: 5))
+        XCTAssertTrue(text(app, "1 shown").waitForExistence(timeout: 5))
         snap(app, "Search")
     }
 
