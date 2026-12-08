@@ -1,7 +1,8 @@
 import RenamerCore
 import SwiftUI
 
-/// The whole window is the drop target; actions live in the toolbar.
+/// The whole window is the drop target; actions live in the toolbar. With an empty list the
+/// window shrinks to a small drop zone and grows again to fit the files dropped in.
 struct MainView: View {
     @Environment(Library.self) private var library
     @State private var list = MediaList(client: Fixture.current?.client)
@@ -15,6 +16,7 @@ struct MainView: View {
     @State private var applying: Set<URL>?
     @State private var accessFolder: URL?
     @State private var askingAccess = false
+    @State private var window: NSWindow?
     @Environment(\.undoManager) private var undoManager
     /// Hidden, reordered and resized columns, kept across launches.
     @AppStorage("tableColumns") private var savedColumns = Data()
@@ -22,9 +24,8 @@ struct MainView: View {
 
     var body: some View {
         content
-            .frame(minWidth: 560, maxWidth: .infinity, minHeight: 360, maxHeight: .infinity)
             .overlay {
-                if dropTargeted {
+                if dropTargeted && !showsDropZone {
                     RoundedRectangle(cornerRadius: 12)
                         .strokeBorder(.tint, lineWidth: 3)
                         .padding(6)
@@ -43,7 +44,7 @@ struct MainView: View {
             ) {
                 if case .success(let urls) = $0 { add(urls) }
             }
-            .inspector(isPresented: $fixing) {
+            .inspector(isPresented: showsDropZone ? .constant(false) : $fixing) {
                 FixMatchView(
                     list: list, selection: selection, movies: library.folders[.movies],
                     shows: library.folders[.shows]
@@ -53,6 +54,8 @@ struct MainView: View {
                 .accessibilityIdentifier("fixMatch")
             }
             .toolbar { toolbar }
+            .background(WindowReader { window = $0 })
+            .onChange(of: list.rows(matching: "").count) { fitWindow() }
             .focusedSceneValue(\.apply, applyAction)
             .onChange(of: list.restored) { selection = list.restored }
             .onChange(of: library.autoLoad) { old, new in
@@ -84,28 +87,18 @@ struct MainView: View {
             } actions: {
                 SettingsLink { Text("Open Settings…") }
             }
-        } else if list.isEmpty && list.scanning == 0 {
-            ContentUnavailableView {
-                Label("Drop Files or a Folder", systemImage: "film.stack")
-            } description: {
-                Text(list.result ?? "Videos and their subtitles move into your library.")
-            } actions: {
-                Button("Add Files…") { choosingFiles = true }
-            }
+            .frame(width: DropZone.size.width, height: DropZone.size.height)
+        } else if showsDropZone {
+            DropZone(list: list, targeted: dropTargeted) { choosingFiles = true }
         } else {
             let rows = list.rows(matching: query)
             table(rows)
                 .overlay {
-                    if list.scanning > 0 && list.rows.isEmpty {
-                        ProgressView("Listing Files…")
-                    } else if list.rows.isEmpty {
-                        ContentUnavailableView(
-                            "No Changes Needed", systemImage: "checkmark.circle",
-                            description: Text("Every file is already named for Jellyfin."))
-                    } else if rows.isEmpty {
+                    if rows.isEmpty {
                         ContentUnavailableView.search(text: query)
                     }
                 }
+                .frame(minWidth: 640, maxWidth: .infinity, minHeight: 400, maxHeight: .infinity)
                 .safeAreaInset(edge: .bottom, spacing: 0) { statusBar(shown: rows.count) }
                 .searchable(text: $query, placement: .toolbar)
                 // Single dropped files: the sandbox needs their folder to find subtitles.
@@ -124,6 +117,21 @@ struct MainView: View {
                 .fileDialogMessage("Allow access so subtitles next to your videos move with them.")
                 .fileDialogConfirmationLabel("Allow")
         }
+    }
+
+    /// Nothing listed (set-aside copies don't count): the window is the small drop zone.
+    private var showsDropZone: Bool {
+        library.folders[.shows] != nil && list.rows(matching: "").isEmpty
+    }
+
+    /// Grows the window to show every listed row, up to most of the screen.
+    private func fitWindow() {
+        guard !showsDropZone else { return }
+        let rows = list.rows(matching: "")
+        let sections = rows.contains { list.status($0.id).needsAttention } ? 2 : 1
+        let height = 52 + 28 + 30 + 16 + CGFloat(sections * 32 + rows.count * 24)
+        // After the layout switches from the drop zone, so its fixed size no longer applies.
+        Task { @MainActor in WindowFit.grow(window, contentHeight: height, minWidth: 900) }
     }
 
     /// Apply All with nothing Ready selected, Apply Selected otherwise (like Photos Import).
@@ -313,9 +321,18 @@ struct MainView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItemGroup {
+        ToolbarItem {
             Button("Add Files…", systemImage: "plus") { choosingFiles = true }
                 .help("Add files or folders")
+        }
+        if !showsDropZone {
+            listToolbar
+        }
+    }
+
+    /// Shown once files are listed; the drop zone is too small for more than Add.
+    @ToolbarContentBuilder private var listToolbar: some ToolbarContent {
+        ToolbarItemGroup {
             Button("Clear", systemImage: "xmark.circle") {
                 list.clear()
                 selection.removeAll()

@@ -89,6 +89,25 @@ final class SmokeTests: XCTestCase {
         snap(app, "Undone")
     }
 
+    /// Empty list: small drop zone. After Apply moves everything: "Moved 1 file" with Undo.
+    @MainActor func testDropZone() throws {
+        let app = try launch(files: ["Doctor.Who.2005.S01E01.720p.mkv"])
+        let window = app.windows.firstMatch
+        let listed = window.frame.size
+        app.toolbars.buttons["apply"].click()
+        let zone = app.descendants(matching: .any)["dropZone"].firstMatch
+        XCTAssertTrue(text(app, "Moved 1 file").waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(zone.exists, "No drop zone after Apply")
+        snap(app, "Drop zone after Apply")
+        XCTAssertLessThan(window.frame.width, listed.width, "Window did not shrink")
+        app.buttons["undo"].firstMatch.click()
+        let rose = text(app.outlines["mediaTable"], "Doctor Who (2005) S01E01 Rose.mkv")
+        XCTAssertTrue(rose.waitForExistence(timeout: 5), "Undo did not bring the row back")
+        app.toolbars.buttons["Clear"].click()
+        XCTAssertTrue(text(app, "Drop Downloads Here").waitForExistence(timeout: 5))
+        snap(app, "Drop zone after Clear")
+    }
+
     /// Apply is a visible toolbar button and a File menu item, titled by the selection.
     @MainActor func testApplyInToolbarAndFileMenu() throws {
         let app = try launch()
@@ -175,7 +194,7 @@ final class SmokeTests: XCTestCase {
 
     /// Launches the app on the fixture files (empty unless `|bytes`) and waits until they are
     /// matched.
-    @MainActor private func launch() throws -> XCUIApplication {
+    @MainActor private func launch(files: [String] = SmokeTests.files) throws -> XCUIApplication {
         let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let bundle = repo.appendingPathComponent("build/Jellyfin Media Renamer.app")
@@ -193,7 +212,7 @@ final class SmokeTests: XCTestCase {
             return try JSONSerialization.jsonObject(with: Data(text.utf8))
         }
         let fixture = try JSONSerialization.data(
-            withJSONObject: ["files": Self.files, "tmdb": tmdb])
+            withJSONObject: ["files": files, "tmdb": tmdb])
         app.launchEnvironment["JMR_FIXTURE"] = String(decoding: fixture, as: UTF8.self)
         app.launch()
         addTeardownBlock { @MainActor in app.terminate() }
