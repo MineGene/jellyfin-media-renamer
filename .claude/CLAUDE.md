@@ -8,7 +8,7 @@ Out (needs the project owner's explicit yes, log in .claude/DECISIONS.md): any h
 
 ## Rules
 - Apple frameworks only. Native SwiftUI controls, follow macOS HIG. macOS 27, Apple Silicon.
-- UI follows docs/UX.md; anything it doesn't cover is proposed to the project owner first.
+- UI follows .claude/UX.md; anything it doesn't cover is proposed to the project owner first.
 - App Sandbox on. Token in Keychain only. Never commit secrets; tests use JSON fixtures, never the network.
 - Never overwrite a file. Conflicts are flagged and resolved by the project owner.
 - One .claude/ROADMAP.md item per PR, under ~300 changed lines. Tick the item in the same PR.

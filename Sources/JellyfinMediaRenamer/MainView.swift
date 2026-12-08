@@ -167,7 +167,7 @@ struct MainView: View {
     }
 
     /// Needs Attention (only when non-empty) above Ready, sorted by new path; set-aside
-    /// duplicates leave the list. Two-line rows like Mail's message list (docs/UX.md §4).
+    /// duplicates leave the list. Two-line rows like Mail's message list (.claude/UX.md).
     private func table(_ rows: [Row]) -> some View {
         let attention = rows.filter { list.status($0.id).needsAttention }
         let ready = rows.filter { list.status($0.id) == .ready }.sorted {
@@ -291,7 +291,7 @@ struct MainView: View {
         .padding(.vertical, 8)
     }
 
-    /// Progress and problems only; hidden when there is nothing to say (docs/UX.md §4).
+    /// Progress and problems only; hidden when there is nothing to say (.claude/UX.md).
     @ViewBuilder private func statusBar(shown: Int) -> some View {
         let busy = list.scanning > 0 || list.matching > 0
         let filtered = shown < list.rows(matching: "").count
