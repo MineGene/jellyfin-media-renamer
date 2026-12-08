@@ -150,7 +150,11 @@ struct MainView: View {
     }
 
     private func ticked(_ id: URL) -> Binding<Bool> {
-        Binding { list.isTicked(id) } set: { list.tick([id], $0) }
+        Binding {
+            list.isTicked(id)
+        } set: {
+            list.tick([id], $0)
+        }
     }
 
     /// Asks once for the folder of single dropped files, then moves.
