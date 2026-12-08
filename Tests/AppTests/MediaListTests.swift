@@ -174,6 +174,8 @@ struct MediaListTests {
     @Test func untickedRowStaysOnApply() async throws {
         let (list, _) = try await loaded()
         let rose = id(list, "Doctor.Who.2005.S01E01.720p.mkv")
+        let matrix = id(list, Self.matrix)
+        try await settle { list.better[matrix] != nil }
         let attention = try #require(list.rows.first { list.status($0.id).needsAttention })
         #expect(list.isTicked(rose))
         #expect(!list.isTicked(attention.id))
