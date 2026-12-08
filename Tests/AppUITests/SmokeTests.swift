@@ -99,6 +99,10 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(text(app, "Moved 1 file").waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(zone.exists, "No drop zone after Apply")
         snap(app, "Drop zone after Apply")
+        let deadline = Date.now.addingTimeInterval(5)
+        while window.frame.width >= listed.width, Date.now < deadline {
+            RunLoop.current.run(until: .now.addingTimeInterval(0.2))
+        }
         XCTAssertLessThan(window.frame.width, listed.width, "Window did not shrink")
         app.buttons["undo"].firstMatch.click()
         let rose = text(app.outlines["mediaTable"], "Doctor Who (2005) S01E01 Rose.mkv")

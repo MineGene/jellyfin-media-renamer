@@ -62,20 +62,34 @@ struct DropZone: View {
     }
 }
 
-/// Grows the window to fit the list, like Calculator resizing per mode. Keeps the top edge,
-/// stays on screen and never shrinks the window under the pointer.
+/// Sizes the window to its content, like Calculator resizing per mode: the drop zone exactly,
+/// the list grown to fit its rows. Keeps the top edge, stays on screen and never shrinks the
+/// list under the pointer.
 @MainActor enum WindowFit {
     static func grow(_ window: NSWindow?, contentHeight: CGFloat, minWidth: CGFloat) {
         guard let window, let screen = window.screen?.visibleFrame else { return }
-        let content = CGRect(x: 0, y: 0, width: minWidth, height: contentHeight)
-        let wanted = window.frameRect(forContentRect: content)
+        let width = min(max(window.frame.width, minWidth), screen.width)
+        let wanted = contentHeight + chrome(window)
+        let height = min(max(window.frame.height, wanted), screen.height * 0.85)
+        set(window, CGSize(width: width, height: height), within: screen)
+    }
+
+    static func compact(_ window: NSWindow?, to size: CGSize) {
+        guard let window, let screen = window.screen?.visibleFrame else { return }
+        set(window, CGSize(width: size.width, height: size.height + chrome(window)), within: screen)
+    }
+
+    /// Title bar and toolbar, which sit over the content in a SwiftUI window.
+    private static func chrome(_ window: NSWindow) -> CGFloat {
+        window.frame.height - window.contentLayoutRect.height
+    }
+
+    private static func set(_ window: NSWindow, _ size: CGSize, within screen: CGRect) {
         var frame = window.frame
-        let width = min(max(frame.width, wanted.width), screen.width)
-        let height = min(max(frame.height, wanted.height), screen.height * 0.85)
-        guard width > frame.width || height > frame.height else { return }
-        frame.origin.y -= height - frame.height
-        frame.size = CGSize(width: width, height: height)
-        frame.origin.x = max(screen.minX, min(frame.origin.x, screen.maxX - width))
+        guard frame.size != size else { return }
+        frame.origin.y -= size.height - frame.height
+        frame.size = size
+        frame.origin.x = max(screen.minX, min(frame.origin.x, screen.maxX - size.width))
         frame.origin.y = max(screen.minY, frame.origin.y)
         window.setFrame(frame, display: true, animate: true)
     }

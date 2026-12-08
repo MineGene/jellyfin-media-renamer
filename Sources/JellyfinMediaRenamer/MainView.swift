@@ -54,7 +54,11 @@ struct MainView: View {
                 .accessibilityIdentifier("fixMatch")
             }
             .toolbar { toolbar }
-            .background(WindowReader { window = $0 })
+            .background(
+                WindowReader {
+                    window = $0
+                    fitWindow()
+                })
             .onChange(of: list.rows(matching: "").count) { fitWindow() }
             .focusedSceneValue(\.apply, applyAction)
             .onChange(of: list.restored) { selection = list.restored }
@@ -124,12 +128,16 @@ struct MainView: View {
         library.folders[.shows] != nil && list.rows(matching: "").isEmpty
     }
 
-    /// Grows the window to show every listed row, up to most of the screen.
+    /// The drop zone's size, or the list grown to show every row, up to most of the screen.
     private func fitWindow() {
-        guard !showsDropZone else { return }
+        let window = window
+        guard !showsDropZone else {
+            Task { @MainActor in WindowFit.compact(window, to: DropZone.size) }
+            return
+        }
         let rows = list.rows(matching: "")
         let sections = rows.contains { list.status($0.id).needsAttention } ? 2 : 1
-        let height = 52 + 28 + 30 + 16 + CGFloat(sections * 32 + rows.count * 24)
+        let height = 28 + 30 + 16 + CGFloat(sections * 32 + rows.count * 24)
         // After the layout switches from the drop zone, so its fixed size no longer applies.
         Task { @MainActor in WindowFit.grow(window, contentHeight: height, minWidth: 900) }
     }
