@@ -58,7 +58,8 @@ struct MainView: View {
                 WindowReader {
                     window = $0
                     fitWindow()
-                })
+                }
+            )
             .onChange(of: list.rows(matching: "").count) { fitWindow() }
             .focusedSceneValue(\.apply, applyAction)
             .onChange(of: list.restored) { selection = list.restored }
